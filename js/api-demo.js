@@ -88,7 +88,9 @@ window.makeDemoApi = function () {
     async session() { await wait(); return D().loggedIn ? { uid: meId(), email: meId() + "@demo" } : null; },
     onAuthChange() { },
     async signIn() { await wait(); D().loggedIn = true; save(); },
-    async verifyCode() { await wait(); D().loggedIn = true; save(); },
+    async signUp() { await wait(); D().me = "new"; D().loggedIn = true; save(); },
+    async changePassword() { await wait(); },
+    async resetPassword() { await wait(); },
     async signOut() { D().loggedIn = false; save(); },
 
     async profile() { return clone(D().profiles.find(p => p.id === meId())); },

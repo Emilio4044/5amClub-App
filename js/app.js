@@ -8,8 +8,8 @@
   let SES = null, ME = null, D = null, busy = false;
   const ui = loadUI();
   function loadUI() {
-    const d = { tab: "hoy", atab: "clase", side: "member", rk: "semana", com: "feed", acom: "mensajes", pf: "perfil", bm: "w", chat: null, cday: null, payOpen: null, login: { step: "email", email: "" } };
-    try { return Object.assign(d, JSON.parse(localStorage.getItem("5am-ui") || "{}"), { payOpen: null, login: d.login }); } catch (e) { return d; }
+    const d = { tab: "hoy", atab: "clase", side: "member", rk: "semana", com: "feed", acom: "mensajes", pf: "perfil", bm: "w", chat: null, cday: null, payOpen: null, login: { step: "login", email: "" } };
+    try { return Object.assign(d, JSON.parse(localStorage.getItem("5am-ui") || "{}"), { payOpen: null, pwOpen: null, login: d.login }); } catch (e) { return d; }
   }
   const saveUI = () => { try { const { login, payOpen, ...rest } = ui; localStorage.setItem("5am-ui", JSON.stringify(rest)); } catch (e) { } };
 
@@ -329,6 +329,10 @@
       <label>Fecha de nacimiento<input id="bdY" type="date" value="${esc(bd && bd.bday || "")}" max="${T()}" required></label>
       <label>Quién puede verlo<select id="bdV"><option value="0" ${bd && bd.public ? "" : "selected"}>Solo ${esc(C.COACH)}</option><option value="1" ${bd && bd.public ? "selected" : ""}>Todo el club</option></select></label>
       <button class="btn" type="submit">Guardar</button><p class="sub m0">El club solo ve el día y el mes, nunca tu edad.</p></form></div>
+    <div class="card"><h2>Cambiar contraseña</h2><form id="pwForm" class="col">
+      <label>Nueva contraseña<input id="pwNew" type="password" autocomplete="new-password" minlength="6" required></label>
+      <label>Repítela<input id="pwNew2" type="password" autocomplete="new-password" minlength="6" required></label>
+      <button class="btn ghost" type="submit">Cambiar contraseña</button></form></div>
     ${installCard()}
     <button class="btn ghost" data-act="logout">Cerrar sesión</button>`;
   };
@@ -415,8 +419,9 @@
     <div class="kpis"><div class="kpi"><p class="eyebrow">Miembros</p><span class="big">${L.length}/20</span><span class="meta">meta del club</span></div><div class="kpi"><p class="eyebrow">Al corriente</p><span class="big">${paid}/${L.length}</span></div>
       <div class="kpi"><p class="eyebrow">Asistencias</p><span class="big">${clubMonth()}</span><span class="meta">este mes · meta ${goal}</span></div><div class="kpi"><p class="eyebrow">Promedio</p><span class="big">${days.length ? (tot / days.length).toFixed(1) : "—"}</span><span class="meta">reservas por clase</span></div></div>
     <div class="card"><ul class="plain">${L.map(m => { const ps = payOf(m.id), st = streakOf(checkinsOf(m.id)), mc = monthCls(m.id), risk = st.n === 0 && mc < 4;
-      return `<li>${av(m.id)}<div class="grow"><div class="name">${esc(m.name)}</div><div class="meta">${mc} clases este mes · racha ${st.n} sem${m.phone ? " · " + esc(m.phone) : ""}</div></div>
-        <div class="col end">${risk ? '<span class="pill warn">Revisar</span>' : ""}<span class="pill ${ps.k}">${ps.l}</span><button class="btn ghost sm" data-act="msgTo" data-id="${m.id}">Mensaje</button></div></li>`; }).join("") || '<li class="empty">Aún no hay miembros.</li>'}</ul>
+      return `<li class="wrap">${av(m.id)}<div class="grow"><div class="name">${esc(m.name)}</div><div class="meta">${mc} clases este mes · racha ${st.n} sem${m.phone ? " · " + esc(m.phone) : ""}</div></div>
+        <div class="col end">${risk ? '<span class="pill warn">Revisar</span>' : ""}<span class="pill ${ps.k}">${ps.l}</span><button class="btn ghost sm" data-act="msgTo" data-id="${m.id}">Mensaje</button><button class="btn ghost sm" data-act="pwOpen" data-id="${m.id}">Contraseña</button></div>
+        ${ui.pwOpen === m.id ? `<form class="resetPwForm full row" data-id="${m.id}"><input placeholder="Nueva contraseña (mín. 6)" minlength="6" maxlength="40" required autocomplete="off"><button class="btn sm" type="submit">Guardar</button></form>` : ""}</li>`; }).join("") || '<li class="empty">Aún no hay miembros.</li>'}</ul>
       <p class="sub m0">“Revisar” marca a quien lleva racha 0 y menos de 4 clases este mes.</p></div>
     <div class="card g0"><h2>Último mes</h2><p class="sub mb6">${plural(days.length, "clase", "clases")} · ${tot} reservas</p>${days.map(d => { const r = bk(d), came = r.rows.filter(b => b.checked_in === true).length, dt = R.parse(d);
       return `<div class="day"><div class="date"><span>${R.DOW[dt.getDay()]}</span><b>${dt.getDate()}</b><span>${R.MON[dt.getMonth()]}</span></div><div class="grow"><div class="name">${R.clsName(d)}</div><div class="meta">${r.list.length}/${R.CUPO} reservaron · ${came} llegaron</div><div class="bar mt6"><i style="width:${Math.min(100, r.list.length / R.CUPO * 100)}%"></i></div></div></div>`; }).join("") || '<p class="empty">Aún no hay clases pasadas.</p>'}</div>
@@ -454,15 +459,16 @@
   // =====================================================================
   const brandHead = sub => `<div class="hero"><img src="icons/logo-96.png" alt="" width="96" height="96"><h1>${esc(C.CLUB)}</h1><p class="sub">${esc(sub)}</p></div>`;
   function loginView() {
-    const L = ui.login;
-    if (L.step === "code") return `${brandHead("Revisa tu correo")}
-      <div class="card"><p class="m0">Te enviamos un correo a <b>${esc(L.email)}</b>.</p>
-      <form id="codeForm" class="col"><label>Escribe el código de 6 dígitos<input id="codeIn" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="123456"></label><button class="btn" type="submit">Entrar</button></form>
-      <p class="sub m0">También puedes tocar el enlace del correo. Si instalaste la app en tu celular, mejor usa el código.</p>
-      <button class="btn ghost" data-act="loginBack">Usar otro correo</button></div>`;
+    const L = ui.login, nuevo = L.step === "signup";
     return `${brandHead("Entrenamiento funcional · 5:30 am · " + C.PLACE)}
-      <div class="card"><h2>Entrar o registrarme</h2><form id="loginForm" class="col"><label>Tu correo<input id="emailIn" type="email" autocomplete="email" required placeholder="nombre@correo.com" value="${esc(L.email)}"></label><button class="btn" type="submit">Continuar</button></form>
-      <p class="sub m0">Sin contraseña: te mandamos un código a tu correo. Si eres nuevo, después llenas tu registro.</p></div>`;
+      <div class="seg"><button data-act="loginMode" data-v="login" aria-pressed="${!nuevo}">Ya soy miembro</button><button data-act="loginMode" data-v="signup" aria-pressed="${nuevo}">Soy nuevo</button></div>
+      <div class="card"><h2>${nuevo ? "Crear mi cuenta" : "Entrar"}</h2><form id="loginForm" class="col" data-mode="${nuevo ? "signup" : "login"}">
+        <label>Tu correo<input id="emailIn" type="email" autocomplete="email" required placeholder="nombre@correo.com" value="${esc(L.email)}"></label>
+        <label>${nuevo ? "Elige una contraseña (mínimo 6 caracteres)" : "Contraseña"}<input id="pwIn" type="password" autocomplete="${nuevo ? "new-password" : "current-password"}" minlength="6" required></label>
+        ${nuevo ? `<label>Repite la contraseña<input id="pw2In" type="password" autocomplete="new-password" minlength="6" required></label>` : ""}
+        <button class="btn" type="submit">${nuevo ? "Crear cuenta" : "Entrar"}</button></form>
+      <p class="sub m0">${nuevo ? "Después llenas un registro corto y " + esc(C.COACH) + " confirma tu alta." : "¿Olvidaste tu contraseña? Escríbele a " + esc(C.COACH) + " y te pone una nueva."}</p></div>
+      ${nuevo ? "" : `<a class="btn ghost" href="https://wa.me/${esc(C.PHONE_WA)}?text=${encodeURIComponent("Hola " + C.COACH + ", olvidé mi contraseña de la app del " + C.CLUB + ". Mi correo es: ")}" target="_blank" rel="noopener">Olvidé mi contraseña · WhatsApp</a>`}`;
   }
   const regView = () => `${brandHead("Únete al club")}
     <div class="card"><h2>Tu registro</h2><form id="regForm" class="col">
@@ -568,8 +574,9 @@
       case "remind": { const m = prof(id), x = ms(id), pu = x && x.paid_until, ps = R.payState(pu);
         return copy(`Hola ${first(id)}, ${ps.k === "warn" ? "tu paquete de " + R.PACK + " clases terminó el " + R.fmt(pu) + ". Te quedan clases de cortesía hasta el " + R.fmtD(R.graceEnd(pu)) + "." : "tu paquete del " + C.CLUB + " ya terminó y la app no te deja reservar."} Cuando puedas, me pasas el pago (efectivo o transferencia) y lo registro. ¡Gracias! 💪`); }
       case "install": if (installEvt) { installEvt.prompt(); installEvt = null; } return;
-      case "logout": return api.signOut().then(() => { SES = null; ME = null; D = null; ui.login = { step: "email", email: "" }; render(); });
-      case "loginBack": ui.login = { step: "email", email: ui.login.email }; return render();
+      case "logout": return api.signOut().then(() => { SES = null; ME = null; D = null; ui.login = { step: "login", email: "" }; render(); });
+      case "loginMode": ui.login.step = v; return render();
+      case "pwOpen": ui.pwOpen = ui.pwOpen === id ? null : id; return render();
       case "recheck": return boot();
       case "demoReset": api.demoReset(); return boot().then(() => toast("Demo reiniciada"));
     }
@@ -594,9 +601,19 @@
   document.addEventListener("submit", e => {
     const f = e.target; e.preventDefault();
     switch (f.id) {
-      case "loginForm": { const email = val("emailIn").toLowerCase(); ui.login.email = email;
-        return act(async () => { await api.signIn(email); if (api.mode === "demo") { await boot(); return; } ui.login.step = "code"; }); }
-      case "codeForm": return act(async () => { await api.verifyCode(ui.login.email, val("codeIn").replace(/\s/g, "")); await boot(); });
+      case "loginForm": {
+        const email = val("emailIn").toLowerCase(), pw = document.getElementById("pwIn").value; ui.login.email = email;
+        if (f.dataset.mode === "signup") {
+          if (pw !== document.getElementById("pw2In").value) return toast("Las contraseñas no coinciden");
+          return act(async () => { await api.signUp(email, pw); await boot(); });
+        }
+        return act(async () => { await api.signIn(email, pw); await boot(); });
+      }
+      case "pwForm": {
+        const a = val("pwNew"), b = val("pwNew2");
+        if (a !== b) return toast("Las contraseñas no coinciden");
+        return act(async () => { await api.changePassword(a); f.reset(); }, "Contraseña cambiada");
+      }
       case "regForm": return act(async () => { await api.updateProfile({ name: val("rgN"), phone: val("rgT"), goal: val("rgG"), level: val("rgL") }); ME = await api.profile(); }, "Solicitud enviada");
       case "meForm": return act(() => api.updateProfile({ name: val("meN"), phone: val("meT"), level: val("meL"), hide_rank: val("meH") === "1" }), "Datos guardados");
       case "bdayForm": return act(() => api.saveBirthday(val("bdY"), val("bdV") === "1"), "Cumpleaños guardado");
@@ -626,6 +643,11 @@
     }
     if (f.classList.contains("cmForm")) { const text = f.querySelector("input").value.trim(); return act(() => api.addComment(+f.dataset.id || f.dataset.id, text)); }
     if (f.classList.contains("ansForm")) { const a = f.querySelector("input").value.trim(); return act(() => api.answer(+f.dataset.id || f.dataset.id, a), "Respuesta publicada"); }
+    if (f.classList.contains("resetPwForm")) {
+      const pw = f.querySelector("input").value.trim(), uid = f.dataset.id;
+      if (pw.length < 6) return toast("Mínimo 6 caracteres");
+      return act(async () => { await api.resetPassword(uid, pw); ui.pwOpen = null; copy("Hola " + first(uid) + ", tu nueva contraseña de la app del " + C.CLUB + " es: " + pw + "  (puedes cambiarla en Perfil)."); }, "Contraseña nueva guardada · mensaje copiado");
+    }
     if (f.classList.contains("payForm")) {
       const fd = new FormData(f), uid = f.dataset.id, pu = f.dataset.pu;
       return act(async () => { await api.registerPayment(uid, { method: fd.get("method"), amount: fd.get("amount") ? +fd.get("amount") : null, paid_until: pu }); ui.payOpen = null; }, "Pago registrado hasta el " + R.fmt(pu));

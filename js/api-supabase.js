@@ -16,11 +16,17 @@ window.makeSupabaseApi = function (C) {
       return data.session ? { uid, email: data.session.user.email } : null;
     },
     onAuthChange(cb) { sb.auth.onAuthStateChange((ev, s) => { uid = s ? s.user.id : null; cb(ev, s); }); },
-    async signIn(email) {
-      const redirect = location.origin + location.pathname;
-      ok(await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: redirect } }));
+    async signIn(email, password) {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw new Error(/invalid/i.test(error.message) ? "Correo o contraseña incorrectos" : error.message);
     },
-    async verifyCode(email, token) { ok(await sb.auth.verifyOtp({ email, token, type: "email" })); },
+    async signUp(email, password) {
+      const { data, error } = await sb.auth.signUp({ email, password });
+      if (error) throw new Error(/already/i.test(error.message) ? "Ese correo ya tiene cuenta. Usa “Ya soy miembro”." : error.message);
+      if (!data.session) throw new Error("Cuenta creada, pero falta confirmar el correo. Avísale a " + C.COACH + ".");
+    },
+    async changePassword(password) { ok(await sb.auth.updateUser({ password })); },
+    async resetPassword(userId, password) { ok(await sb.rpc("coach_set_password", { target: userId, new_password: password })); },
     async signOut() { await sb.auth.signOut(); uid = null; },
 
     // ---------- Perfiles ----------
