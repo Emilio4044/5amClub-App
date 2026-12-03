@@ -389,7 +389,7 @@ create policy fotos_delete on storage.objects for delete to authenticated
 --     Quien se registre con este correo será el coach automáticamente.
 -- =====================================================================
 insert into public.club_config (id, coach_email, goal)
-values (1, 'CORREO_DEL_COACH@ejemplo.com', 120)
+values (1, 'emilio88@gmx.net', 120)
 on conflict (id) do update set coach_email = excluded.coach_email;
 
 -- Si el coach ya se había registrado antes de correr este archivo:
