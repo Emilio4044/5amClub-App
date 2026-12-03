@@ -1,0 +1,66 @@
+// Reglas del club y utilidades de fechas (compartidas por la app y el modo demo)
+(function () {
+  const R = {};
+  R.CUPO = 15;          // lugares por clase
+  R.PACK = 12;          // un pago = 12 clases (lun, mié, vie), se usen o no
+  R.GRACE = 3;          // clases de cortesía al terminar el paquete
+  R.HOURS = "5:30 – 6:30";
+  R.DOW = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+  R.MON = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  R.MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+  const pad = n => String(n).padStart(2, "0");
+  R.iso = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  R.parse = s => new Date(s + "T00:00:00");
+  R.add = (s, n) => { const d = R.parse(s); d.setDate(d.getDate() + n); return R.iso(d); };
+  R.today = () => R.iso(new Date());
+  R.monthStart = (s = R.today()) => s.slice(0, 8) + "01";
+  R.weekStart = s => { const d = R.parse(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return R.iso(d); };
+
+  R.isPack = s => [1, 3, 5].includes(R.parse(s).getDay());
+  R.isYoga = s => { const d = R.parse(s); return d.getDay() === 6 && d.getDate() <= 7; };
+  R.isClass = s => R.isPack(s) || R.isYoga(s);
+  R.clsName = s => R.isYoga(s) ? "Yoga" : R.parse(s).getDay() === 5 ? "Partner-Workout" : "Entrenamiento";
+
+  R.classDays = (from, to) => { const out = []; let x = from; while (x <= to) { if (R.isClass(x)) out.push(x); x = R.add(x, 1); } return out; };
+  // Hoy cuenta como "próxima clase" hasta que termina (6:30 am)
+  R.nextClass = () => {
+    const now = new Date(), T = R.today();
+    if (R.isClass(T) && (now.getHours() < 6 || (now.getHours() === 6 && now.getMinutes() < 30))) return T;
+    let x = R.add(T, 1); while (!R.isClass(x)) x = R.add(x, 1); return x;
+  };
+  R.cutoff = s => { const d = R.parse(R.add(s, -1)); d.setHours(22, 0, 0, 0); return d; };
+  R.canChange = s => new Date() < R.cutoff(s);
+
+  R.packDaysFrom = (start, n) => { const out = []; let x = start, g = 0; while (out.length < n && g++ < 400) { if (R.isPack(x)) out.push(x); x = R.add(x, 1); } return out; };
+  R.graceEnd = pu => pu ? R.packDaysFrom(R.add(pu, 1), R.GRACE)[R.GRACE - 1] : null;
+  R.payState = pu => {
+    const T = R.today();
+    if (!pu) return { k: "bad", l: "Sin pago" };
+    if (T <= pu) return { k: "ok", l: "Al corriente" };
+    if (T <= R.graceEnd(pu)) return { k: "warn", l: "Cortesía" };
+    return { k: "bad", l: "Bloqueado" };
+  };
+  R.canBookDay = (pu, d) => !!pu && d <= R.graceEnd(pu);
+  R.classesLeft = pu => { if (!pu) return 0; let n = 0, x = R.today(); while (x <= pu) { if (R.isPack(x)) n++; x = R.add(x, 1); } return n; };
+  R.nextPayDay = pu => pu ? R.packDaysFrom(R.add(pu, 1), 1)[0] : R.today();
+  // Nuevo "pagado hasta": si sigue en cortesía, las clases de cortesía cuentan dentro del nuevo paquete
+  R.newPaidUntil = pu => {
+    const T = R.today(), ge = R.graceEnd(pu);
+    const start = (pu && T <= ge) ? R.add(pu, 1) : T;
+    return R.packDaysFrom(start, R.PACK)[R.PACK - 1];
+  };
+
+  R.fmt = s => { const d = R.parse(s); return d.getDate() + " " + R.MON[d.getMonth()]; };
+  R.fmtD = s => R.DOW[R.parse(s).getDay()].toLowerCase() + " " + R.fmt(s);
+  R.ago = ts => {
+    const s = (Date.now() - new Date(ts).getTime()) / 1000;
+    if (s < 60) return "hace un momento";
+    if (s < 3600) return "hace " + Math.floor(s / 60) + " min";
+    if (s < 86400) return "hace " + Math.floor(s / 3600) + " h";
+    if (s < 172800) return "ayer";
+    return R.fmt(R.iso(new Date(ts)));
+  };
+
+  window.R = R;
+})();

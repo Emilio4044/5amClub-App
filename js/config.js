@@ -1,0 +1,16 @@
+// =====================================================================
+//  Configuración de la app 5amClub Cañadas
+//  Sin SUPABASE_URL la app arranca en "modo demo" con datos de ejemplo
+//  guardados solo en este dispositivo.
+// =====================================================================
+window.APP_CONFIG = {
+  SUPABASE_URL: "",        // ej. "https://abcdefgh.supabase.co"
+  SUPABASE_ANON_KEY: "",   // clave "anon public" de Supabase (es pública, no es secreta)
+
+  CLUB: "5amClub Cañadas",
+  COACH: "Emilio",
+  PHONE: "+52 33 3410 0669",
+  PHONE_WA: "523334100669",
+  EMAIL: "emilio88@gmx.net",
+  PLACE: "Las Cañadas, Zapopan"
+};

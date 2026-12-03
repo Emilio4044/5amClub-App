@@ -1,0 +1,175 @@
+// Modo demo: misma interfaz que api-supabase.js, pero con datos de ejemplo
+// guardados solo en este dispositivo (localStorage).
+window.makeDemoApi = function () {
+  const KEY = "5am-app-demo-v1";
+  const COLORS = ["#8a6f5a", "#5f7a6b", "#7a6a8a", "#9a7b45", "#5b6f86", "#86605f", "#6b7f4f", "#7d6b58", "#5f6f6f", "#8b5f73", "#6e7a8c", "#9a6a4a"];
+  let mem = null;
+  const load = () => { if (mem) return mem; try { mem = JSON.parse(localStorage.getItem(KEY)); } catch (e) { mem = null; } if (!mem || !mem.v) mem = seed(); return mem; };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { } };
+  const nid = () => Date.now() + Math.floor(Math.random() * 1000);
+  const ts = (minAgo) => new Date(Date.now() - minAgo * 60000).toISOString();
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const wait = () => new Promise(r => setTimeout(r, 60));
+
+  function seed() {
+    const T = R.today();
+    const names = ["Ana Ruiz", "Diego Álvarez", "Sofía Navarro", "Luis Ortega", "Mariana Gil", "Jorge Peña", "Valeria Cruz", "Pablo Ibarra", "Renata Lugo", "Andrés Mora"];
+    const levels = ["Intermedio", "Avanzado", "Intermedio", "Principiante", "Avanzado", "Principiante", "Intermedio", "Principiante", "Avanzado", "Principiante"];
+    const profiles = names.map((n, i) => ({ id: "m" + (i + 1), name: n, phone: "33 " + (1000 + i * 37) + " " + (2000 + i * 91), goal: "", level: levels[i], role: "member", color: COLORS[i], hide_rank: false, created_at: ts(60 * 24 * (90 - i * 5)) }));
+    profiles.push({ id: "coach", name: "Emilio", phone: "", goal: "", level: "Avanzado", role: "coach", color: "#a04e14", hide_rank: true, created_at: ts(60 * 24 * 120) });
+    profiles.push({ id: "a1", name: "Carla Mendoza", phone: "33 1234 5678", goal: "Bajar de peso y constancia", level: "Principiante", role: "pending", color: COLORS[10], hide_rank: false, created_at: ts(180) });
+    profiles.push({ id: "a2", name: "Tomás Reyes", phone: "33 8765 4321", goal: "Condición para correr 10K", level: "Intermedio", role: "pending", color: COLORS[11], hide_rank: false, created_at: ts(60 * 26) });
+    profiles.push({ id: "new", name: null, phone: null, goal: null, level: "Principiante", role: "pending", color: COLORS[3], hide_rank: false, created_at: ts(1) });
+
+    // "pagado hasta" relativo a hoy, en clases (positivo = clases restantes)
+    const payOff = [8, 5, 1, 10, -2, 7, 3, -5, 11, 2];
+    const memberships = profiles.filter(p => p.role === "member").map((p, i) => {
+      const pu = payOff[i] >= 0 ? R.packDaysFrom(T, payOff[i] + 1)[payOff[i]] : R.add(T, payOff[i] * 2 - 1);
+      return { user_id: p.id, paid_until: pu, last_pay: R.add(pu, -28), method: i % 3 ? "Transferencia" : "Efectivo" };
+    });
+
+    const bookings = [], ids = profiles.filter(p => p.role === "member").map(p => p.id);
+    let h = 7;
+    for (const d of R.classDays(R.add(T, -45), R.add(T, 14))) {
+      const past = d < T || (d === T && d !== R.nextClass());
+      const n = past ? 6 + (h % 6) : d === R.nextClass() ? 9 : (h % 8);
+      for (let i = 0; i < n; i++) {
+        const u = ids[(h + i * 3) % ids.length];
+        if (bookings.some(b => b.class_date === d && b.user_id === u)) continue;
+        bookings.push({ class_date: d, user_id: u, status: "booked", checked_in: past ? ((i + h) % 7 !== 0) : null, created_at: ts(60 * 24 * 3 - i) });
+      }
+      h = (h * 31 + 11) % 97;
+    }
+    // Ana no está en la próxima clase para poder probar "Reservar"
+    const nx = R.nextClass();
+    const fi = bookings.findIndex(b => b.class_date === nx && b.user_id === "m1"); if (fi >= 0) bookings.splice(fi, 1);
+
+    const wods = [{ class_date: nx, title: "AMRAP 20 min", type: "amrap", cap: null, note: "Calentamiento: 5 min de movilidad y trote suave.", items: [["Sentadillas", "15"], ["Lagartijas", "10"], ["Mountain climbers", "20"], ["Burpees", "5"]] }];
+    const lastCls = R.classDays(R.add(T, -7), R.add(T, -1)).pop() || T;
+    const results = [
+      { id: 1, class_date: lastCls, user_id: "m5", type: "amrap", data: { rounds: 7, reps: 8 }, stars: 5, shared: true, created_at: ts(600) },
+      { id: 2, class_date: lastCls, user_id: "m2", type: "amrap", data: { rounds: 7, reps: 2 }, stars: 4, shared: true, created_at: ts(610) },
+      { id: 3, class_date: lastCls, user_id: "m9", type: "amrap", data: { rounds: 6, reps: 14 }, stars: 5, shared: true, created_at: ts(620) },
+      { id: 4, class_date: lastCls, user_id: "m1", type: "amrap", data: { rounds: 6, reps: 3 }, stars: 4, shared: true, created_at: ts(630) }
+    ];
+    const posts = [
+      { id: 3, user_id: "coach", text: "Reto de la semana: 3 clases = 20 puntos extra. El top 3 del mes gana clases gratis o playera del club.", img: null, pinned: true, created_at: ts(60 * 20), likes: ["m1", "m2", "m4", "m6"], comments: [] },
+      { id: 2, user_id: "m5", text: "7 rondas + 8. Nuevo récord personal en el AMRAP.", img: null, pinned: false, created_at: ts(120), likes: ["m2", "m3", "m9"], comments: [{ id: 21, user_id: "m2", text: "¡Qué nivel!", created_at: ts(100) }] },
+      { id: 1, user_id: "m3", text: "Amanecer desde la cancha hoy. Vale cada madrugada.", img: null, pinned: false, created_at: ts(300), likes: ["m1", "m5"], comments: [] }
+    ];
+    const questions = [
+      { id: 1, user_id: "m4", q: "¿Puedo hacer las lagartijas con rodillas apoyadas mientras agarro fuerza?", a: "Sí, regístralo igual. En 3–4 semanas pasamos a completas.", created_at: ts(60 * 30), answered_at: ts(60 * 29) },
+      { id: 2, user_id: "m8", q: "¿Qué llevo si llueve?", a: null, created_at: ts(60 * 5), answered_at: null }
+    ];
+    const messages = [
+      { id: 1, member_id: "m1", sender_id: "coach", body: "¡Bienvenida Ana! Cualquier duda me escribes por aquí.", created_at: ts(60 * 48) },
+      { id: 2, member_id: "m1", sender_id: "m1", body: "Gracias Emilio, el lunes llego 5:20.", created_at: ts(60 * 47) },
+      { id: 3, member_id: "m7", sender_id: "m7", body: "Emilio, ¿el viernes es en parejas?", created_at: ts(90) }
+    ];
+    const events = [
+      { id: 1, title: "Caminata al amanecer", date: R.add(T, 10), time: "6:00", place: "Bosque de La Primavera", descr: "Ruta de 8 km, nivel fácil. Trae agua y lámpara.", created_at: ts(60 * 24), going: ["m2", "m3", "m5"] },
+      { id: 2, title: "Posada del club", date: R.add(T, 16), time: "19:00", place: "Casa club Las Cañadas", descr: "Cada quien trae algo para compartir.", created_at: ts(60 * 24), going: ["m1", "m4"] }
+    ];
+    const birthdays = [{ user_id: "m3", bday: "1991-" + R.today().slice(5, 7) + "-" + String(Math.min(28, +R.today().slice(8) + 3)).padStart(2, "0"), public: true }];
+    return { v: 1, me: "m1", loggedIn: true, profiles, memberships, payments: [], bookings, wods, results, posts, questions, messages, events, measurements: [], birthdays, settings: { goal: 120 } };
+  }
+
+  const D = () => load();
+  const meId = () => D().me;
+  const isCoach = () => (D().profiles.find(p => p.id === meId()) || {}).role === "coach";
+
+  const api = {
+    mode: "demo",
+    demoUsers: [["m1", "Ana · miembro"], ["coach", "Emilio · coach"], ["new", "Persona nueva"]],
+    demoMe: () => meId(),
+    demoSwitch(id) { D().me = id; D().loggedIn = true; save(); },
+    demoReset() { mem = seed(); save(); },
+
+    async session() { await wait(); return D().loggedIn ? { uid: meId(), email: meId() + "@demo" } : null; },
+    onAuthChange() { },
+    async signIn() { await wait(); D().loggedIn = true; save(); },
+    async verifyCode() { await wait(); D().loggedIn = true; save(); },
+    async signOut() { D().loggedIn = false; save(); },
+
+    async profile() { return clone(D().profiles.find(p => p.id === meId())); },
+    async updateProfile(patch) { Object.assign(D().profiles.find(p => p.id === meId()), patch); save(); },
+    async profiles() { const c = isCoach(); return clone(D().profiles.filter(p => c || p.id === meId() || ["member", "coach"].includes(p.role))); },
+    async setRole(id, role) { D().profiles.find(p => p.id === id).role = role; save(); },
+
+    async memberships() { return clone(D().memberships.filter(m => isCoach() || m.user_id === meId())); },
+    async payments(userId) { return clone(D().payments.filter(p => p.user_id === userId).reverse()); },
+    async registerPayment(userId, p) {
+      D().payments.push({ id: nid(), user_id: userId, amount: p.amount || null, method: p.method, paid_at: R.today(), paid_until: p.paid_until, created_at: new Date().toISOString() });
+      const m = D().memberships.find(x => x.user_id === userId);
+      const row = { user_id: userId, paid_until: p.paid_until, last_pay: R.today(), method: p.method };
+      if (m) Object.assign(m, row); else D().memberships.push(row);
+      save();
+    },
+
+    async bookings(from, to, onlyMe) { return clone(D().bookings.filter(b => b.class_date >= from && b.class_date <= to && (!onlyMe || b.user_id === meId()))); },
+    async book(d) {
+      await wait();
+      const me = meId(), B = D().bookings;
+      if (!R.isClass(d)) throw new Error("Ese día no hay clase");
+      if (!R.canChange(d)) throw new Error("Las reservas para ese día ya cerraron (22:00 del día anterior)");
+      if (!isCoach()) {
+        const m = D().memberships.find(x => x.user_id === me);
+        if (!m || !R.canBookDay(m.paid_until, d)) throw new Error("Necesitas pagar tu paquete con Emilio para reservar esta clase");
+      }
+      const ex = B.find(b => b.class_date === d && b.user_id === me); if (ex) return ex.status;
+      const n = B.filter(b => b.class_date === d && b.status === "booked").length;
+      const st = n < R.CUPO ? "booked" : "wait";
+      B.push({ class_date: d, user_id: me, status: st, checked_in: null, created_at: new Date().toISOString() }); save();
+      return st;
+    },
+    async cancel(d) {
+      await wait();
+      const me = meId(), B = D().bookings, i = B.findIndex(b => b.class_date === d && b.user_id === me);
+      if (i < 0) return;
+      const st = B[i].status;
+      if (st === "booked" && !R.canChange(d)) throw new Error("Ya no se puede cancelar (22:00 del día anterior)");
+      B.splice(i, 1);
+      if (st === "booked") { const w = B.filter(b => b.class_date === d && b.status === "wait").sort((a, b) => a.created_at.localeCompare(b.created_at))[0]; if (w) w.status = "booked"; }
+      save();
+    },
+    async checkin(d, userId, val) { const b = D().bookings.find(x => x.class_date === d && x.user_id === userId); if (b) b.checked_in = val; save(); },
+    async wods(from, to) { return clone(D().wods.filter(w => w.class_date >= from && w.class_date <= to)); },
+    async saveWod(w) { const L = D().wods, i = L.findIndex(x => x.class_date === w.class_date); if (i >= 0) L[i] = w; else L.push(w); save(); },
+    async results(from, to) { return clone(D().results.filter(r => r.class_date >= from && r.class_date <= to)); },
+    async saveResult(r) { const L = D().results, i = L.findIndex(x => x.class_date === r.class_date && x.user_id === meId()); const row = { id: nid(), ...r, user_id: meId(), created_at: new Date().toISOString() }; if (i >= 0) L[i] = row; else L.push(row); save(); },
+    async deleteResult(d) { D().results = D().results.filter(x => !(x.class_date === d && x.user_id === meId())); save(); },
+
+    async posts() { return clone(D().posts.slice().sort((a, b) => b.created_at.localeCompare(a.created_at))); },
+    async addPost(text, blob) {
+      let img = null;
+      if (blob) img = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
+      D().posts.push({ id: nid(), user_id: meId(), text, img, pinned: false, created_at: new Date().toISOString(), likes: [], comments: [] }); save();
+    },
+    async deletePost(id) { D().posts = D().posts.filter(p => p.id !== id); save(); },
+    async pinPost(id, pinned) { D().posts.find(p => p.id === id).pinned = pinned; save(); },
+    async toggleLike(id, on) { const p = D().posts.find(x => x.id === id); p.likes = p.likes.filter(u => u !== meId()); if (on) p.likes.push(meId()); save(); },
+    async addComment(id, text) { D().posts.find(x => x.id === id).comments.push({ id: nid(), user_id: meId(), text, created_at: new Date().toISOString() }); save(); },
+    async questions() { return clone(D().questions.slice().sort((a, b) => b.created_at.localeCompare(a.created_at))); },
+    async ask(q) { D().questions.push({ id: nid(), user_id: meId(), q, a: null, created_at: new Date().toISOString(), answered_at: null }); save(); },
+    async answer(id, a) { Object.assign(D().questions.find(x => x.id === id), { a, answered_at: new Date().toISOString() }); save(); },
+    async messages() { return clone(D().messages.filter(m => isCoach() || m.member_id === meId())); },
+    async sendMessage(memberId, body) { D().messages.push({ id: nid(), member_id: memberId, sender_id: meId(), body, created_at: new Date().toISOString() }); save(); },
+
+    async events() { return clone(D().events.slice().sort((a, b) => a.date.localeCompare(b.date))); },
+    async saveEvent(e) { D().events.push({ id: nid(), ...e, created_at: new Date().toISOString(), going: [] }); save(); },
+    async deleteEvent(id) { D().events = D().events.filter(e => e.id !== id); save(); },
+    async setGoing(id, on) { const e = D().events.find(x => x.id === id); e.going = e.going.filter(u => u !== meId()); if (on) e.going.push(meId()); save(); },
+
+    async measurements() { return clone(D().measurements.filter(m => m.user_id === meId()).sort((a, b) => a.date.localeCompare(b.date))); },
+    async addMeasurement(m) { D().measurements.push({ id: nid(), ...m, user_id: meId() }); save(); },
+    async deleteMeasurement(id) { D().measurements = D().measurements.filter(m => m.id !== id); save(); },
+    async myBirthday() { return clone(D().birthdays.find(b => b.user_id === meId()) || null); },
+    async allBirthdays() { return clone(D().birthdays); },
+    async saveBirthday(bday, isPublic) { const L = D().birthdays, b = L.find(x => x.user_id === meId()); if (b) Object.assign(b, { bday, public: isPublic }); else L.push({ user_id: meId(), bday, public: isPublic }); save(); },
+    async clubBirthdays() { return D().birthdays.filter(b => b.public || isCoach()).map(b => ({ user_id: b.user_id, month: +b.bday.slice(5, 7), day: +b.bday.slice(8, 10) })); },
+
+    async settings() { return clone(D().settings); },
+    async saveSettings(s) { Object.assign(D().settings, s); save(); }
+  };
+  return api;
+};
