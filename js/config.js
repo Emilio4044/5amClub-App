@@ -4,7 +4,7 @@
 //  guardados solo en este dispositivo.
 // =====================================================================
 window.APP_CONFIG = {
-  SUPABASE_URL: "",        // ej. "https://abcdefgh.supabase.co"
+  SUPABASE_URL: "https://jdvqnjdgyjfswbeggfff.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_9b6ZES2dTH4ueYTF9hEo5A_D9zrIDck",   // clave "publishable" de Supabase (es pública, no es secreta)
 
   CLUB: "5amClub Cañadas",
