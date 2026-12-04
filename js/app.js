@@ -503,7 +503,7 @@
     document.body.classList.toggle("noapp", s !== "app");
     if (s !== "app") {
       hdr.hidden = true; nav.innerHTML = "";
-      v.innerHTML = s === "login" ? loginView() : s === "reg" ? regView() : s === "wait" ? waitView() : s === "rejected" ? rejectedView() : `<p class="empty">Cargando…</p>`;
+      v.innerHTML = s === "login" ? loginView() : s === "reg" ? regView() : s === "wait" ? waitView() : s === "rejected" ? rejectedView() : loadingView();
       window.scrollTo(0, 0); return;
     }
     hdr.hidden = false;
@@ -525,18 +525,32 @@
     return "app";
   }
 
-  async function boot() {
-    try {
-      SES = await api.session();
-      if (SES) {
-        ME = await api.profile();
-        if (ME && !isCoach() && ui.side === "coach") ui.side = "member";
-        if (ME && isCoach() && !localStorage.getItem("5am-ui")) ui.side = "coach";
-        if (ME && ["member", "coach"].includes(ME.role)) await refresh();
-      } else { ME = null; D = null; }
-    } catch (e) { toast(e.message || "No se pudo conectar", true); }
-    render();
+  // Un solo arranque a la vez; si algo falla se muestra el error con "Reintentar"
+  let booting = null, bootErr = null;
+  function boot() {
+    if (booting) return booting;
+    booting = (async () => {
+      bootErr = null;
+      try {
+        SES = await withTimeout(api.session(), 15000);
+        if (SES) {
+          ME = await withTimeout(api.profile(), 15000);
+          if (ME && !isCoach() && ui.side === "coach") ui.side = "member";
+          let first = false; try { first = !localStorage.getItem("5am-ui"); } catch (e) { }
+          if (ME && isCoach() && first) ui.side = "coach";
+          if (ME && ["member", "coach"].includes(ME.role)) await withTimeout(refresh(), 20000);
+        } else { ME = null; D = null; }
+      } catch (e) { console.error(e); bootErr = e.message || "No se pudo conectar"; }
+      render();
+    })().finally(() => { booting = null; });
+    return booting;
   }
+  function withTimeout(pr, ms) {
+    return Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error("La conexión tardó demasiado. Revisa tu internet.")), ms))]);
+  }
+  const loadingView = () => bootErr
+    ? `${brandHead("")}<div class="card"><h2>No se pudo cargar</h2><p class="sub m0">${esc(bootErr)}</p><button class="btn" data-act="recheck">Reintentar</button></div><button class="btn ghost" data-act="logout">Cerrar sesión</button>`
+    : `<p class="empty">Cargando…</p>`;
 
   // =====================================================================
   //  Eventos de la interfaz
@@ -661,7 +675,7 @@
       refresh().then(render).catch(() => { });
     }
   });
-  api.onAuthChange((ev) => { if (ev === "SIGNED_IN" && !SES) boot(); if (ev === "SIGNED_OUT") { SES = null; ME = null; D = null; render(); } });
+  api.onAuthChange((ev) => { if (ev === "SIGNED_OUT") { SES = null; ME = null; D = null; render(); } });
 
   // App instalable / sin conexión
   if ("serviceWorker" in navigator && location.protocol === "https:" && !location.hostname.endsWith("claude.ai") && !location.hostname.includes("claudeusercontent")) {

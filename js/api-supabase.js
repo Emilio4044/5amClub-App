@@ -15,7 +15,8 @@ window.makeSupabaseApi = function (C) {
       uid = data.session ? data.session.user.id : null;
       return data.session ? { uid, email: data.session.user.email } : null;
     },
-    onAuthChange(cb) { sb.auth.onAuthStateChange((ev, s) => { uid = s ? s.user.id : null; cb(ev, s); }); },
+    // Nunca llamar a Supabase dentro de este aviso (bloquea la sesión): se difiere con setTimeout
+    onAuthChange(cb) { sb.auth.onAuthStateChange((ev, s) => { uid = s ? s.user.id : null; setTimeout(() => cb(ev, s), 0); }); },
     async signIn(email, password) {
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw new Error(/invalid/i.test(error.message) ? "Correo o contraseña incorrectos" : error.message);
