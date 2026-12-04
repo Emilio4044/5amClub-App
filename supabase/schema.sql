@@ -374,6 +374,14 @@ create policy bd_upd on public.birthdays for update using (user_id = auth.uid())
 grant execute on function public.book_class(date), public.cancel_booking(date), public.club_birthdays()
   to authenticated;
 
+-- Permisos de tablas (los proyectos nuevos no los dan solos; RLS sigue protegiendo)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+alter default privileges in schema public grant usage, select on sequences to authenticated;
+
 -- ---------- Fotos del muro (Storage) ----------
 insert into storage.buckets (id, name, public) values ('fotos', 'fotos', true)
   on conflict (id) do nothing;
