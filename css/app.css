@@ -169,3 +169,18 @@ nav button[aria-current="page"] span{font-weight:800}
   .role button{padding:6px 9px;font-size:13px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Carta responsiva y salud */
+fieldset.yn{border:0;margin:0;padding:10px 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+fieldset.yn legend{float:left;width:100%;font-size:16px;font-weight:600;margin-bottom:6px;padding:0}
+label.opt,label.check{flex-direction:row;align-items:center;gap:10px;font-weight:600;cursor:pointer}
+label.opt input,label.check input{width:24px;height:24px;min-height:0;margin:0;accent-color:var(--accent);flex:none}
+label.check{align-items:flex-start;font-size:16px;background:var(--accent-soft);border-radius:12px;padding:14px}
+label.check input{margin-top:2px}
+.warnbox{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:12px 14px;font-weight:600;margin:0}
+.cartabox{max-height:260px;overflow:auto;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:6px 14px}
+ol.carta{margin:8px 0;padding-left:20px;font-size:15px;line-height:1.5;display:flex;flex-direction:column;gap:8px}
+.card.accent{border-color:var(--accent);background:var(--accent-soft)}
+details.health summary{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+details.health ul{margin:6px 0;padding-left:18px}
+.grow .pill{display:inline-block;margin-top:6px}

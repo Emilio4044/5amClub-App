@@ -47,10 +47,10 @@
       api.profiles(), api.memberships(), api.bookings(R.add(t, -120), to), api.bookings(R.add(t, -400), t, true),
       api.wods(R.add(t, -7), to), api.results(from, R.add(t, 1)), api.posts(), api.questions(), api.messages(),
       api.events(), api.settings(), api.clubBirthdays(), api.measurements(), api.myBirthday(),
-      coach ? api.allBirthdays() : Promise.resolve([])
+      coach ? api.allBirthdays() : Promise.resolve([]), api.waivers().catch(() => [])
     ]);
-    const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd] = q;
-    D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd };
+    const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, waivers] = q;
+    D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, waivers };
     const me = profiles.find(p => p.id === ME.id); if (me) ME = me;
   }
 
@@ -177,6 +177,13 @@
   // =====================================================================
   const M = {};
 
+  // Miembros que entraron antes de que existiera la carta: se les pide una vez
+  const waiverCard = () => {
+    if (isCoach() || waiverOf(ME.id)) return "";
+    if (!ui.waiverOpen) return `<div class="card accent"><h2>Falta tu carta responsiva</h2><p class="sub m0">Son 6 preguntas de salud, tu contacto de emergencia y la carta. Toma 2 minutos.</p><button class="btn" data-act="waiverOpen">Llenar ahora</button></div>`;
+    return `<div class="card"><form id="waiverForm" class="col">${waiverFields(null)}<button class="btn" type="submit">Guardar</button></form></div>`;
+  };
+
   M.hoy = () => {
     const t = T(), tm = R.nextClass(), r = bk(tm), inL = r.list.includes(ME.id), inW = r.wait.includes(ME.id);
     const w = wodOf(tm), st = streakOf(ME.id), gm = clubMonth(), goal = (D.settings && D.settings.goal) || 120;
@@ -186,7 +193,7 @@
     const best = D.results.filter(x => x.class_date === t && x.shared && x.type === (wt && wt.type)).sort(scoreCmp).slice(0, 5);
     const wk = myCheckins().filter(d => d >= R.weekStart(t)).length;
     return `<div><p class="eyebrow">${R.DOW[R.parse(t).getDay()]} ${R.fmt(t)}</p><h1>Buenos días, ${esc((ME.name || "").split(" ")[0])}</h1></div>
-    ${payBanner()}
+    ${payBanner()}${waiverCard()}
     <div class="card"><div class="row between"><div><p class="eyebrow">Próxima clase · ${R.fmtD(tm)} · ${R.HOURS}</p><h2>${R.clsName(tm)} · ${inL ? "tienes lugar" : inW ? "estás en espera" : "no has reservado"}</h2></div><span class="pill ${inL ? "ok" : inW ? "warn" : "mute"}">${r.list.length}/${R.CUPO}</span></div>
       <p class="eyebrow m0">Quién viene</p>${whoHTML(r.list)}
       ${bookBtn(tm)}</div>
@@ -421,6 +428,7 @@
     return `<div><h1>Solicitudes de alta</h1><p class="sub">${plural(P.length, "pendiente", "pendientes")} · ${members().length} miembros activos</p></div>
     ${P.map(a => `<div class="card"><div class="row">${av(a.id)}<div class="grow"><div class="name">${esc(a.name)}</div><div class="meta">${esc(a.level || "")} · ${R.ago(a.created_at)}</div></div></div>
       <div class="sub">Objetivo: ${esc(a.goal || "—")}</div>
+      ${healthHTML(a.id, true)}
       <div class="row between wrap"><span class="copy">${esc(a.phone || "")}</span>${a.phone ? `<a class="btn ghost sm" href="https://wa.me/52${esc(String(a.phone).replace(/\D/g, "").slice(-10))}" target="_blank" rel="noopener">WhatsApp</a>` : ""}</div>
       <div class="row end"><button class="btn ghost sm" data-act="reject" data-id="${a.id}">Rechazar</button><button class="btn sm" data-act="approve" data-id="${a.id}">Aceptar</button></div></div>`).join("") || '<div class="card"><p class="empty">No hay solicitudes pendientes.</p></div>'}
     ${R0 ? `<p class="sub">${plural(R0, "persona entró", "personas entraron")} pero aún no ha llenado su registro.</p>` : ""}
@@ -438,7 +446,7 @@
     <div class="kpis"><div class="kpi"><p class="eyebrow">Miembros</p><span class="big">${L.length}/20</span><span class="meta">meta del club</span></div><div class="kpi"><p class="eyebrow">Al corriente</p><span class="big">${paid}/${L.length}</span></div>
       <div class="kpi"><p class="eyebrow">Asistencias</p><span class="big">${clubMonth()}</span><span class="meta">este mes · meta ${goal}</span></div><div class="kpi"><p class="eyebrow">Promedio</p><span class="big">${days.length ? (tot / days.length).toFixed(1) : "—"}</span><span class="meta">reservas por clase</span></div></div>
     <div class="card"><ul class="plain">${L.map(m => { const ps = payOf(m.id), st = streakOf(m.id), mc = monthCls(m.id), risk = st.n === 0 && mc < 4;
-      return `<li class="wrap">${av(m.id)}<div class="grow"><div class="name">${esc(m.name)}</div><div class="meta">${mc} clases este mes · racha ${st.n} clases${m.phone ? " · " + esc(m.phone) : ""}</div></div>
+      return `<li class="wrap">${av(m.id)}<div class="grow"><div class="name">${esc(m.name)}</div><div class="meta">${mc} clases este mes · racha ${st.n} clases${m.phone ? " · " + esc(m.phone) : ""}</div>${healthHTML(m.id, false)}</div>
         <div class="col end">${risk ? '<span class="pill warn">Revisar</span>' : ""}<span class="pill ${ps.k}">${ps.l}</span><button class="btn ghost sm" data-act="msgTo" data-id="${m.id}">Mensaje</button><button class="btn ghost sm" data-act="pwOpen" data-id="${m.id}">Contraseña</button></div>
         ${ui.pwOpen === m.id ? `<form class="resetPwForm full row" data-id="${m.id}"><input placeholder="Nueva contraseña (mín. 6)" minlength="6" maxlength="40" required autocomplete="off"><button class="btn sm" type="submit">Guardar</button></form>` : ""}</li>`; }).join("") || '<li class="empty">Aún no hay miembros.</li>'}</ul>
       <p class="sub m0">“Revisar” marca a quien lleva racha 0 y menos de 4 clases este mes.</p></div>
@@ -489,12 +497,59 @@
       <p class="sub m0">${nuevo ? "Después llenas un registro corto y " + esc(C.COACH) + " confirma tu alta." : "¿Olvidaste tu contraseña? Escríbele a " + esc(C.COACH) + " y te pone una nueva."}</p></div>
       ${nuevo ? "" : `<a class="btn ghost" href="https://wa.me/${esc(C.PHONE_WA)}?text=${encodeURIComponent("Hola " + C.COACH + ", olvidé mi contraseña de la app del " + C.CLUB + ". Mi correo es: ")}" target="_blank" rel="noopener">Olvidé mi contraseña · WhatsApp</a>`}`;
   }
+  // ---------- Carta responsiva y salud ----------
+  const WAIVER_V = "2026-12";
+  const HQ = [
+    "¿Algún médico te ha dicho que tienes un problema del corazón o presión alta?",
+    "¿Sientes dolor en el pecho cuando haces actividad física?",
+    "¿En el último año te has mareado hasta perder el equilibrio o el conocimiento?",
+    "¿Tienes una lesión o problema de huesos o articulaciones que pueda empeorar con el ejercicio?",
+    "¿Tomas medicamentos por alguna condición crónica (corazón, presión, diabetes, asma u otra)?",
+    "¿Estás embarazada o tuviste un parto en los últimos 6 meses?"
+  ];
+  const waiverText = () => `<ol class="carta">
+      <li>Participo por mi propia voluntad en las clases de entrenamiento funcional y yoga del ${esc(C.CLUB)}, que se hacen al aire libre en ${esc(C.PLACE)}.</li>
+      <li>Sé que el ejercicio tiene riesgos, como lesiones musculares, caídas, golpes, mareos y, en casos raros, problemas del corazón.</li>
+      <li>Mi salud me permite hacer ejercicio. Contesté con la verdad el cuestionario de salud y le avisaré a ${esc(C.COACH)} de cualquier cambio, lesión, embarazo o malestar.</li>
+      <li>Respetaré mis límites, seguiré las indicaciones del coach y dejaré de entrenar si siento dolor, mareo o falta de aire.</li>
+      <li>Asumo los riesgos propios de la actividad y libero a ${esc(C.COACH)} y al ${esc(C.CLUB)} de responsabilidad por lesiones o daños que no sean causados por su negligencia.</li>
+      <li>En caso de emergencia, autorizo que me den primeros auxilios y que se llame a servicios médicos y a mi contacto de emergencia.</li></ol>`;
+  const waiverFields = (w) => `<h2 class="mt8">Tu salud</h2><p class="sub m0">Solo ${esc(C.COACH)} ve estas respuestas. Sirven para cuidarte en clase.</p>
+      ${HQ.map((q, i) => { const yes = w && w.answers && w.answers["q" + i]; return `<fieldset class="yn"><legend>${q}</legend>
+        <label class="opt"><input type="radio" name="hq${i}" value="0" required ${w && !yes ? "checked" : ""}> No</label><label class="opt"><input type="radio" name="hq${i}" value="1" ${yes ? "checked" : ""}> Sí</label></fieldset>`; }).join("")}
+      <p class="note warnbox" id="hqWarn" hidden>Te recomendamos consultar a tu médico antes de empezar. Cuéntale a ${esc(C.COACH)} en el campo de abajo.</p>
+      <label>Lesiones, alergias u otra cosa que ${esc(C.COACH)} deba saber<textarea id="hqN" maxlength="400" rows="2" placeholder="Opcional">${esc(w && w.notes || "")}</textarea></label>
+      <h2 class="mt8">Contacto de emergencia</h2>
+      <div class="grid2"><label>Nombre<input id="emN" required maxlength="60" value="${esc(w && w.emergency_name || "")}" placeholder="ej. Laura (mamá)"></label>
+      <label>Celular<input id="emT" required maxlength="20" inputmode="tel" value="${esc(w && w.emergency_phone || "")}" placeholder="33 0000 0000"></label></div>
+      <h2 class="mt8">Carta responsiva</h2>
+      <div class="cartabox">${waiverText()}</div>
+      <label class="check"><input type="checkbox" id="wvOk" required> <span>Leí y acepto la carta responsiva. Mis respuestas son verdaderas.</span></label>`;
+  const readWaiver = () => {
+    const answers = {}; HQ.forEach((_, i) => { const el = document.querySelector(`input[name="hq${i}"]:checked`); if (el && el.value === "1") answers["q" + i] = true; });
+    return { version: WAIVER_V, answers, notes: val("hqN"), emergency_name: val("emN"), emergency_phone: val("emT") };
+  };
+  const waiverOf = id => (D && D.waivers || []).find(w => w.user_id === id) || null;
+  // Resumen para el coach
+  const healthHTML = (id, full) => {
+    const w = waiverOf(id);
+    if (!w) return `<span class="pill bad">Sin carta responsiva</span>`;
+    const yes = HQ.filter((_, i) => w.answers && w.answers["q" + i]);
+    const head = `<span class="pill ${yes.length ? "warn" : "ok"}">${yes.length ? "⚠ Salud: revisar" : "✓ Carta firmada"}</span>`;
+    if (!full && !yes.length && !w.notes) return head;
+    return `<details class="health"><summary>${head} <span class="meta">${R.fmt(String(w.accepted_at).slice(0, 10))}</span></summary>
+      ${yes.length ? `<ul class="sub">${yes.map(q => `<li>Sí: ${esc(q)}</li>`).join("")}</ul>` : `<p class="sub m0">Respondió “no” a todas las preguntas de salud.</p>`}
+      ${w.notes ? `<p class="sub m0">Nota: ${esc(w.notes)}</p>` : ""}
+      <p class="sub m0">Emergencia: ${esc(w.emergency_name || "—")} · ${esc(w.emergency_phone || "")}</p></details>`;
+  };
+
   const regView = () => `${brandHead("Únete al club")}
     <div class="card"><h2>Tu registro</h2><form id="regForm" class="col">
       <label>Nombre completo<input id="rgN" required maxlength="60" placeholder="Nombre y apellido"></label>
       <label>Celular (WhatsApp)<input id="rgT" required maxlength="20" inputmode="tel" placeholder="33 0000 0000"></label>
       <label>Tu objetivo<input id="rgG" maxlength="80" placeholder="ej. constancia, bajar de peso, correr 10K"></label>
       <label>Nivel<select id="rgL"><option>Principiante</option><option>Intermedio</option><option>Avanzado</option></select></label>
+      ${waiverFields(null)}
       <button class="btn" type="submit">Enviar solicitud</button><p class="sub m0">${esc(C.COACH)} revisa tu solicitud y te confirma.</p></form></div>
     <button class="btn ghost" data-act="logout">Salir</button>`;
   const waitView = () => `${brandHead("Solicitud enviada")}
@@ -609,6 +664,7 @@
       case "install": if (installEvt) { installEvt.prompt(); installEvt = null; } return;
       case "logout": return api.signOut().then(() => { SES = null; ME = null; D = null; ui.login = { step: "login", email: "" }; render(); });
       case "loginMode": ui.login.step = v; return render();
+      case "waiverOpen": ui.waiverOpen = true; return render();
       case "pwOpen": ui.pwOpen = ui.pwOpen === id ? null : id; return render();
       case "recheck": return boot();
       case "demoReset": api.demoReset(); return boot().then(() => toast("Demo reiniciada"));
@@ -616,6 +672,7 @@
   });
 
   document.addEventListener("change", e => {
+    if (/^hq\d$/.test(e.target.name || "")) { const w = document.getElementById("hqWarn"); if (w) w.hidden = !document.querySelector('input[name^="hq"][value="1"]:checked'); }
     if (e.target.id === "demoWho") { api.demoSwitch(e.target.value); ui.side = e.target.value === "coach" ? "coach" : "member"; return boot(); }
     if (e.target.id === "fDone") { const done = e.target.value === "1"; $("#gDone").hidden = !done; $("#gMiss").hidden = done; }
     if (e.target.id === "postImg") { const f = e.target.files[0]; $("#postImgName").textContent = f ? f.name : ""; }
@@ -647,7 +704,8 @@
         if (a !== b) return toast("Las contraseñas no coinciden");
         return act(async () => { await api.changePassword(a); f.reset(); }, "Contraseña cambiada");
       }
-      case "regForm": return act(async () => { await api.updateProfile({ name: val("rgN"), phone: val("rgT"), goal: val("rgG"), level: val("rgL") }); ME = await api.profile(); }, "Solicitud enviada");
+      case "regForm": return act(async () => { const w = readWaiver(); await api.updateProfile({ name: val("rgN"), phone: val("rgT"), goal: val("rgG"), level: val("rgL") }); await api.saveWaiver(w); ME = await api.profile(); }, "Solicitud enviada");
+      case "waiverForm": return act(async () => { await api.saveWaiver(readWaiver()); ui.waiverOpen = false; }, "Carta responsiva guardada. ¡Gracias!");
       case "meForm": return act(() => api.updateProfile({ name: val("meN"), phone: val("meT"), level: val("meL"), hide_rank: val("meH") === "1" }), "Datos guardados");
       case "bdayForm": return act(() => api.saveBirthday(val("bdY"), val("bdV") === "1"), "Cumpleaños guardado");
       case "resForm": {

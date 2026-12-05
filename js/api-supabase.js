@@ -108,6 +108,9 @@ window.makeSupabaseApi = function (C) {
     async allBirthdays() { return ok(await sb.from("birthdays").select("*")); },   // el coach ve todos
     async saveBirthday(bday, isPublic) { ok(await sb.from("birthdays").upsert({ user_id: uid, bday, public: isPublic })); },
     async clubBirthdays() { return ok(await sb.rpc("club_birthdays")); },
+    // Carta responsiva: cada quien ve la suya, el coach ve todas (RLS)
+    async waivers() { return ok(await sb.from("waivers").select("*")); },
+    async saveWaiver(w) { ok(await sb.from("waivers").upsert({ ...w, user_id: uid })); },
 
     // ---------- Club ----------
     async settings() { const r = ok(await sb.from("club_config").select("goal").maybeSingle()); return r || { goal: 120 }; },

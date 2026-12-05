@@ -71,7 +71,12 @@ window.makeDemoApi = function () {
       { id: 2, title: "Posada del club", date: R.add(T, 16), time: "19:00", place: "Casa club Las Cañadas", descr: "Cada quien trae algo para compartir.", created_at: ts(60 * 24), going: ["m1", "m4"] }
     ];
     const birthdays = [{ user_id: "m3", bday: "1991-" + R.today().slice(5, 7) + "-" + String(Math.min(28, +R.today().slice(8) + 3)).padStart(2, "0"), public: true }];
-    return { v: 1, me: "m1", loggedIn: true, profiles, memberships, payments: [], bookings, wods, results, posts, questions, messages, events, measurements: [], birthdays, settings: { goal: 120 } };
+    return { v: 1, me: "m1", loggedIn: true, profiles, memberships, payments: [], bookings, wods, results, posts, questions, messages, events, measurements: [], birthdays, settings: { goal: 120 },
+      waivers: [
+        { user_id: "a1", accepted_at: ts(170), version: "2026-12", answers: { q3: true }, notes: "Me operaron la rodilla derecha hace 2 años.", emergency_name: "Laura Mendoza (mamá)", emergency_phone: "33 2222 1111" },
+        { user_id: "a2", accepted_at: ts(60 * 25), version: "2026-12", answers: {}, notes: "", emergency_name: "Pedro Reyes", emergency_phone: "33 4444 5555" },
+        ...["m2", "m3", "m4", "m5", "m6", "m7", "m8"].map((u, i) => ({ user_id: u, accepted_at: ts(60 * 24 * (20 + i)), version: "2026-12", answers: i === 2 ? { q0: true } : {}, notes: i === 2 ? "Tomo medicamento para la presión." : "", emergency_name: "Contacto", emergency_phone: "33 0000 000" + i }))
+      ] };
   }
 
   const D = () => load();
@@ -168,6 +173,8 @@ window.makeDemoApi = function () {
     async myBirthday() { return clone(D().birthdays.find(b => b.user_id === meId()) || null); },
     async allBirthdays() { return clone(D().birthdays); },
     async saveBirthday(bday, isPublic) { const L = D().birthdays, b = L.find(x => x.user_id === meId()); if (b) Object.assign(b, { bday, public: isPublic }); else L.push({ user_id: meId(), bday, public: isPublic }); save(); },
+    async waivers() { const L = D().waivers || []; return clone(isCoach() ? L : L.filter(w => w.user_id === meId())); },
+    async saveWaiver(w) { const L = D().waivers = D().waivers || []; const i = L.findIndex(x => x.user_id === meId()); const row = { ...w, user_id: meId(), accepted_at: new Date().toISOString() }; if (i >= 0) L[i] = row; else L.push(row); save(); },
     async clubBirthdays() { return D().birthdays.filter(b => b.public || isCoach()).map(b => ({ user_id: b.user_id, month: +b.bday.slice(5, 7), day: +b.bday.slice(8, 10) })); },
 
     async settings() { return clone(D().settings); },
