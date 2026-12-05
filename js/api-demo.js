@@ -53,7 +53,7 @@ window.makeDemoApi = function () {
       { id: 4, class_date: lastCls, user_id: "m1", type: "amrap", data: { rounds: 6, reps: 3 }, stars: 4, shared: true, created_at: ts(630) }
     ];
     const posts = [
-      { id: 3, user_id: "coach", text: "Reto de la semana: 3 clases = 20 puntos extra. El top 3 del mes gana clases gratis o playera del club.", img: null, pinned: true, created_at: ts(60 * 20), likes: ["m1", "m2", "m4", "m6"], comments: [] },
+      { id: 3, user_id: "coach", text: "Reto de la semana: no faltes a ninguna clase y sube tu racha 🔥", img: null, pinned: true, created_at: ts(60 * 20), likes: ["m1", "m2", "m4", "m6"], comments: [] },
       { id: 2, user_id: "m5", text: "7 rondas + 8. Nuevo récord personal en el AMRAP.", img: null, pinned: false, created_at: ts(120), likes: ["m2", "m3", "m9"], comments: [{ id: 21, user_id: "m2", text: "¡Qué nivel!", created_at: ts(100) }] },
       { id: 1, user_id: "m3", text: "Amanecer desde la cancha hoy. Vale cada madrugada.", img: null, pinned: false, created_at: ts(300), likes: ["m1", "m5"], comments: [] }
     ];

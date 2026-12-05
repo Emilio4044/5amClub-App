@@ -250,7 +250,7 @@
   M.ranking = () => {
     const b = board(ui.rk), meI = b.findIndex(m => m.id === ME.id);
     const show = m => m.id === ME.id ? m.name + " (tú)" : m.hide_rank ? "Miembro oculto" : m.name;
-    return `<div><h1>Ranking</h1><p class="sub">${ui.rk === "semana" ? "Se reinicia cada lunes" : R.MONTHS[new Date().getMonth()] + " · el top 3 gana clases gratis o merch"}</p></div>
+    return `<div><h1>Ranking</h1><p class="sub">${ui.rk === "semana" ? "Se reinicia cada lunes" : R.MONTHS[new Date().getMonth()] + " · se reinicia cada mes"}</p></div>
     <div class="seg"><button data-act="rk" data-v="semana" aria-pressed="${ui.rk === "semana"}">Semana</button><button data-act="rk" data-v="mes" aria-pressed="${ui.rk === "mes"}">Mes</button></div>
     ${meI >= 0 ? `<div class="card"><div class="row between"><div><p class="eyebrow">Tu posición</p><span class="big">#${meI + 1}</span> <span class="meta">de ${b.length}</span></div><div class="right"><p class="eyebrow">Puntos</p><span class="big">${b[meI].p}</span></div></div>
       ${meI > 0 ? `<p class="sub m0">Te faltan ${b[meI - 1].p - b[meI].p + 1} puntos para rebasar al #${meI}.</p>` : `<p class="sub m0">Vas en primer lugar.</p>`}</div>` : ""}
