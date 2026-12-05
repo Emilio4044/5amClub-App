@@ -20,7 +20,7 @@
   R.isPack = s => [1, 3, 5].includes(R.parse(s).getDay());
   R.isYoga = s => { const d = R.parse(s); return d.getDay() === 6 && d.getDate() <= 7; };
   R.isClass = s => R.isPack(s) || R.isYoga(s);
-  R.clsName = s => R.isYoga(s) ? "Yoga" : R.parse(s).getDay() === 5 ? "Partner-Workout" : "Entrenamiento";
+  R.clsName = s => R.isYoga(s) ? "Pilates y estiramiento" : R.parse(s).getDay() === 5 ? "Partner-Workout" : "Entrenamiento";
 
   R.classDays = (from, to) => { const out = []; let x = from; while (x <= to) { if (R.isClass(x)) out.push(x); x = R.add(x, 1); } return out; };
   // Hoy cuenta como "próxima clase" hasta que termina (6:30 am)

@@ -110,7 +110,7 @@
   const clubMonth = () => D.bookings.filter(b => b.checked_in === true && b.class_date >= R.monthStart()).length;
 
   // ---------- Resultados ----------
-  const WT = { amrap: "AMRAP · rondas + reps", time: "Por tiempo con time cap", emom: "EMOM o intervalos", reps: "Reps o puntos totales", none: "Sin resultado (yoga, movilidad)" };
+  const WT = { amrap: "AMRAP · rondas + reps", time: "Por tiempo con time cap", emom: "EMOM o intervalos", reps: "Reps o puntos totales", none: "Sin resultado (pilates, estiramiento, movilidad)" };
   const scoreText = r => {
     const x = r.data || {}, t = r.type || "amrap";
     if (t === "time") return x.done ? Math.floor(x.time / 60) + ":" + String(x.time % 60).padStart(2, "0") : "Time cap · faltaron " + (x.missR || 0) + " rondas" + (x.missP ? " + " + x.missP + " reps" : "");
@@ -213,7 +213,7 @@
   M.agenda = () => {
     const t = T(), days = R.classDays(R.nextClass(), R.add(t, 14)), m = ms(ME.id), ge = m && R.graceEnd(m.paid_until);
     const mine = D.mine.filter(b => b.checked_in === true && b.class_date >= R.monthStart()).length;
-    return `<div><h1>Agenda</h1><p class="sub">Lunes y miércoles entrenamiento, viernes partner-workout en parejas, primer sábado del mes yoga · ${R.HOURS} am · cupo ${R.CUPO} · reservas y cancelaciones hasta las 22:00 del día anterior</p></div>
+    return `<div><h1>Agenda</h1><p class="sub">Lunes y miércoles entrenamiento, viernes partner-workout en parejas, primer sábado del mes pilates y estiramiento · ${R.HOURS} am · cupo ${R.CUPO} · reservas y cancelaciones hasta las 22:00 del día anterior</p></div>
     ${payBanner()}
     <div class="card g0">${days.map(d => {
       const r = bk(d), dt = R.parse(d), grace = !isCoach() && m && m.paid_until && d > m.paid_until && d <= ge, lock = !isCoach() && (!m || !ge || d > ge);
@@ -332,13 +332,13 @@
     const ci = myCheckins(), st = streakOf(ME.id), month = ci.filter(d => d >= R.monthStart()).length, b = board("mes"), pos = b.findIndex(m => m.id === ME.id) + 1;
     const m = ms(ME.id), ps = R.payState(m && m.paid_until), hasRes = D.results.some(r => r.user_id === ME.id);
     const badges = [["Primera clase", ci.length >= 1], ["10 clases", ci.length >= 10], ["25 clases", ci.length >= 25], ["50 clases", ci.length >= 50], ["100 clases", ci.length >= 100],
-      ["Racha de 6", st.n >= 6], ["Racha de 12", st.n >= 12], ["Racha de 24", st.n >= 24], ["Mes completo", month >= 12], ["Primer yoga", ci.some(R.isYoga)], ["Primer resultado", hasRes], ["Madrugador", true]];
+      ["Racha de 6", st.n >= 6], ["Racha de 12", st.n >= 12], ["Racha de 24", st.n >= 24], ["Mes completo", month >= 12], ["Primer pilates", ci.some(R.isYoga)], ["Primer resultado", hasRes], ["Madrugador", true]];
     const bd = D.myBd;
     return `<div class="row">${av(ME.id, 60)}<div><h1>${esc(ME.name)}</h1><p class="sub">${esc(ME.level || "")} · miembro desde ${R.MONTHS[new Date(ME.created_at).getMonth()]} ${new Date(ME.created_at).getFullYear()}</p></div></div>
     <div class="kpis"><div class="kpi"><p class="eyebrow">Clases</p><span class="big">${ci.length}</span><span class="meta">en total</span></div><div class="kpi"><p class="eyebrow">Este mes</p><span class="big">${month}</span><span class="meta">clases</span></div>
       <div class="kpi"><p class="eyebrow">Racha</p><span class="big">${st.n} 🔥</span><span class="meta">clases seguidas</span></div><div class="kpi"><p class="eyebrow">Ranking mes</p><span class="big">${pos ? "#" + pos : "—"}</span></div></div>
     ${isCoach() ? "" : `<div class="card"><div class="row between"><h2>Pago (${R.PACK} clases)</h2><span class="pill ${ps.k}">${ps.l}</span></div>${payBanner()}
-      <p class="sub m0">${m && m.last_pay ? "Último pago " + R.fmt(m.last_pay) + (m.method ? " por " + esc(m.method.toLowerCase()) : "") + ". " : ""}Las clases se cuentan aunque no vengas. Yoga y eventos no cuentan. Pagas en efectivo o transferencia directo con ${esc(C.COACH)}.</p></div>`}
+      <p class="sub m0">${m && m.last_pay ? "Último pago " + R.fmt(m.last_pay) + (m.method ? " por " + esc(m.method.toLowerCase()) : "") + ". " : ""}Las clases se cuentan aunque no vengas. Pilates y eventos no cuentan. Pagas en efectivo o transferencia directo con ${esc(C.COACH)}.</p></div>`}
     <div class="card"><div class="row between"><h2>Logros</h2><span class="meta">${badges.filter(x => x[1]).length} de ${badges.length}</span></div><div class="badges">${badges.map(([n, ok]) => `<span class="pill ${ok ? "acc" : "mute"}">${ok ? "✓ " : ""}${n}</span>`).join("")}</div></div>
     <div class="card"><h2>Mis datos</h2><form id="meForm" class="col">
       <label>Nombre<input id="meN" value="${esc(ME.name)}" maxlength="60" required></label>
@@ -411,7 +411,7 @@
   A.pagos = () => {
     const list = members().slice().sort((a, b) => { const o = { bad: 0, warn: 1, ok: 2 }; return o[payOf(a.id).k] - o[payOf(b.id).k] || ((ms(a.id) || {}).paid_until || "").localeCompare((ms(b.id) || {}).paid_until || ""); });
     const c = { ok: 0, warn: 0, bad: 0 }; list.forEach(m => c[payOf(m.id).k]++);
-    return `<div><h1>Pagos</h1><p class="sub">Un pago = ${R.PACK} clases (lun, mié, vie), se usen o no. Yoga y eventos no cuentan. Al terminar hay ${R.GRACE} clases de cortesía.</p></div>
+    return `<div><h1>Pagos</h1><p class="sub">Un pago = ${R.PACK} clases (lun, mié, vie), se usen o no. Pilates y eventos no cuentan. Al terminar hay ${R.GRACE} clases de cortesía.</p></div>
     <div class="kpis k3"><div class="kpi"><p class="eyebrow">Al corriente</p><span class="big okc">${c.ok}</span></div><div class="kpi"><p class="eyebrow">Cortesía</p><span class="big warnc">${c.warn}</span></div><div class="kpi"><p class="eyebrow">Bloqueados</p><span class="big badc">${c.bad}</span></div></div>
     <div class="card g0">${list.map(m => { const x = ms(m.id), pu = x && x.paid_until, ps = R.payState(pu), open = ui.payOpen === m.id, npu = R.newPaidUntil(pu);
       const info = !pu ? "Sin pago registrado" : ps.k === "ok" ? "Pagado hasta " + R.fmtD(pu) + " · " + plural(R.classesLeft(pu), "clase restante", "clases restantes") : ps.k === "warn" ? "Cortesía hasta " + R.fmtD(R.graceEnd(pu)) : "Bloqueado · terminó el " + R.fmt(pu);

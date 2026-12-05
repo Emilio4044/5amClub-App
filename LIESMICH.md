@@ -9,7 +9,7 @@ Die App ist auf Spanisch, weil sie für deine Mitglieder ist.
 | Bereich | Mitglieder | Coach (Emilio) |
 |---|---|---|
 | **Hoy** | nächste Klasse, Training, Ergebnis eintragen, Wochen-Serie, Club-Ziel | – |
-| **Agenda** | Mo/Mi/Fr + 1. Samstag Yoga, 15 Plätze, Warteliste, Buchen bis 22 Uhr am Vortag | – |
+| **Agenda** | Mo/Mi/Fr + 1. Samstag Pilates y estiramiento, 15 Plätze, Warteliste, Buchen bis 22 Uhr am Vortag | – |
 | **Eventos** | Events, Teilnahme, Geburtstage | Events anlegen, alle Geburtstage |
 | **Ranking** | Woche/Monat (Check-in +10, Ergebnis +5, nicht erschienen −5, Racha-Bonus für Klassen in Folge: ab der 3. +2, ab der 6. +4, ab der 9. +6, ab der 12. +10) | – |
 | **Comunidad** | Pinnwand mit Fotos, Fragen, Chat mit Emilio | Fragen beantworten, Chats mit allen, Beiträge anheften |

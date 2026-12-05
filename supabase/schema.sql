@@ -36,7 +36,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- Calendario: lunes, miércoles y viernes entrenamiento (cuentan en el paquete);
--- primer sábado del mes yoga (no cuenta en el paquete).
+-- primer sábado del mes pilates y estiramiento (no cuenta en el paquete).
 create or replace function public.is_pack_class(d date) returns boolean
 language sql immutable as $$ select extract(isodow from d) in (1,3,5) $$;
 
