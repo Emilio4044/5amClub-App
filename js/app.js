@@ -31,6 +31,9 @@
   const plural = (n, a, b) => n + " " + (n === 1 ? a : b);
 
   function toast(t, long) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, long ? 4200 : 2400); }
+  // WhatsApp a un miembro (número mexicano de 10 dígitos)
+  const waTo = (phone, text) => { const d = String(phone || "").replace(/\D/g, "").slice(-10); return d.length === 10 ? `https://wa.me/52${d}?text=${encodeURIComponent(text)}` : ""; };
+  const welcomeText = (p) => `¡Hola ${(p.name || "").split(" ")[0]}! 🎉 Ya te acepté en la app del ${C.CLUB}. Entra aquí 👉 ${location.origin + location.pathname} con tu correo y contraseña, revisa la agenda y reserva tu clase. ¡Nos vemos a las 5:30! 💥 ${C.COACH}`;
   function copy(text) { try { navigator.clipboard.writeText(text).then(() => toast("Copiado"), () => toast(text, true)); } catch (e) { toast(text, true); } }
   async function act(fn, okMsg) {
     if (busy) return; busy = true; document.body.classList.add("busy");
@@ -386,7 +389,11 @@
   A.pagos = () => {
     const list = members().slice().sort((a, b) => { const o = { bad: 0, warn: 1, ok: 2 }; return o[payOf(a.id).k] - o[payOf(b.id).k] || ((ms(a.id) || {}).paid_until || "").localeCompare((ms(b.id) || {}).paid_until || ""); });
     const c = { ok: 0, warn: 0, bad: 0 }; list.forEach(m => c[payOf(m.id).k]++);
-    return `<div><h1>Pagos</h1><p class="sub">Un pago = ${R.PACK} clases (lun, mié, vie), se usen o no. Yoga y eventos no cuentan. Al terminar hay ${R.GRACE} clases de cortesía.</p></div>
+    const wp = ui.welcome && D.profiles.find(x => x.id === ui.welcome), wwa = wp && waTo(wp.phone, welcomeText(wp));
+    const welcomeCard = wp ? `<div class="card"><h2>Avísale a ${esc((wp.name || "").split(" ")[0])}</h2><p class="sub m0">Ya está aceptado. Mándale un mensaje para que sepa que ya puede entrar a la app.</p>
+      ${wwa ? `<a class="btn" href="${esc(wwa)}" target="_blank" rel="noopener">Mandar bienvenida por WhatsApp</a>` : `<button class="btn" data-act="copy" data-v="${esc(welcomeText(wp))}">Copiar mensaje de bienvenida</button>`}
+      <button class="btn ghost sm" data-act="welcomeDone">Listo</button></div>` : "";
+    return `${welcomeCard}<div><h1>Pagos</h1><p class="sub">Un pago = ${R.PACK} clases (lun, mié, vie), se usen o no. Yoga y eventos no cuentan. Al terminar hay ${R.GRACE} clases de cortesía.</p></div>
     <div class="kpis k3"><div class="kpi"><p class="eyebrow">Al corriente</p><span class="big okc">${c.ok}</span></div><div class="kpi"><p class="eyebrow">Cortesía</p><span class="big warnc">${c.warn}</span></div><div class="kpi"><p class="eyebrow">Bloqueados</p><span class="big badc">${c.bad}</span></div></div>
     <div class="card g0">${list.map(m => { const x = ms(m.id), pu = x && x.paid_until, ps = R.payState(pu), open = ui.payOpen === m.id, npu = R.newPaidUntil(pu);
       const info = !pu ? "Sin pago registrado" : ps.k === "ok" ? "Pagado hasta " + R.fmtD(pu) + " · " + plural(R.classesLeft(pu), "clase restante", "clases restantes") : ps.k === "warn" ? "Cortesía hasta " + R.fmtD(R.graceEnd(pu)) : "Bloqueado · terminó el " + R.fmt(pu);
@@ -481,6 +488,7 @@
   const waitView = () => `${brandHead("Solicitud enviada")}
     <div class="card"><h2>¡Gracias, ${esc((ME.name || "").split(" ")[0])}!</h2><p class="m0">${esc(C.COACH)} revisará tu solicitud. En cuanto te acepte, verás aquí la agenda para reservar tu primera clase.</p>
       <a class="btn" href="https://wa.me/${esc(C.PHONE_WA)}?text=${encodeURIComponent("Hola " + C.COACH + ", ya mandé mi solicitud en la app del " + C.CLUB + ". Soy " + (ME.name || "") + ".")}" target="_blank" rel="noopener">Avisar a ${esc(C.COACH)} por WhatsApp</a>
+      <p class="sub m0">Esta pantalla se actualiza sola.</p>
       <button class="btn ghost" data-act="recheck">Ya me aceptaron · actualizar</button></div>
     <button class="btn ghost" data-act="logout">Salir</button>`;
   const rejectedView = () => `${brandHead("")}<div class="card"><p class="m0">Tu solicitud no fue aceptada. Si crees que es un error, escríbele a ${esc(C.COACH)}.</p></div><button class="btn ghost" data-act="logout">Salir</button>`;
@@ -494,6 +502,15 @@
       <label class="demosel">Ver como<select id="demoWho">${api.demoUsers.map(([id, l]) => `<option value="${id}" ${api.demoMe() === id ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <button data-act="demoReset">Reiniciar</button></div>`;
   }
+  // Mientras espera la aceptación, revisar cada 20 s si ya lo aceptaron
+  let waitedBefore = false;
+  setInterval(() => {
+    if (SES && ME && ME.role === "pending" && ME.name && !document.hidden && !booting) {
+      waitedBefore = true;
+      boot().then(() => { if (ME && ME.role === "member" && waitedBefore) { waitedBefore = false; toast(`¡Bienvenido! ${C.COACH} ya te aceptó 🎉`); } });
+    }
+  }, 20000);
+
   function render() {
     saveUI();
     const v = $("#view"), nav = $("#tabs"), hdr = $("#hdr");
@@ -583,7 +600,12 @@
       case "evGo": return act(() => api.setGoing(pid, on), on ? "¡Anotado!" : "Participación cancelada");
       case "evDel": if (!sure("¿Borrar este evento?")) return; return act(() => api.deleteEvent(pid), "Evento borrado");
       case "measDel": return act(() => api.deleteMeasurement(pid), "Medición borrada");
-      case "approve": return act(async () => { await api.setRole(id, "member"); ui.atab = "pagos"; ui.payOpen = id; }, "Aceptado. Registra su primer pago.");
+      case "approve": {
+        const p = D.profiles.find(x => x.id === id) || {}, wa = waTo(p.phone, welcomeText(p));
+        if (wa) { try { window.open(wa, "_blank", "noopener"); } catch (e) { } }
+        return act(async () => { await api.setRole(id, "member"); ui.atab = "pagos"; ui.payOpen = id; ui.welcome = id; }, "Aceptado. Registra su primer pago.");
+      }
+      case "welcomeDone": ui.welcome = null; saveUI(); return render();
       case "reject": if (!sure("¿Rechazar esta solicitud?")) return; return act(() => api.setRole(id, "rejected"), "Solicitud rechazada");
       case "remind": { const m = prof(id), x = ms(id), pu = x && x.paid_until, ps = R.payState(pu);
         return copy(`Hola ${first(id)}, ${ps.k === "warn" ? "tu paquete de " + R.PACK + " clases terminó el " + R.fmt(pu) + ". Te quedan clases de cortesía hasta el " + R.fmtD(R.graceEnd(pu)) + "." : "tu paquete del " + C.CLUB + " ya terminó y la app no te deja reservar."} Cuando puedas, me pasas el pago (efectivo o transferencia) y lo registro. ¡Gracias! 💪`); }
