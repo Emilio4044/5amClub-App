@@ -48,7 +48,7 @@
       api.wods(R.add(t, -7), to), api.results(from, R.add(t, 1)), api.posts(), api.questions(), api.messages(),
       api.events(), api.settings(), api.clubBirthdays(), api.measurements(), api.myBirthday(),
       coach ? api.allBirthdays() : Promise.resolve([]),
-      coach ? api.emergencyContacts().catch(e => { console.warn(e); return null; }) : Promise.resolve([])
+      api.emergencyContacts().catch(e => { console.warn(e); return null; })
     ]);
     const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency] = q;
     D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency };
@@ -188,6 +188,7 @@
     const wk = myCheckins().filter(d => d >= R.weekStart(t)).length;
     return `<div><p class="eyebrow">${R.DOW[R.parse(t).getDay()]} ${R.fmt(t)}</p><h1>Buenos días, ${esc((ME.name || "").split(" ")[0])}</h1></div>
     ${payBanner()}
+    ${!isCoach() && D.emergency && !emOf(ME.id) ? `<div class="card accent"><h2>Agrega tu contacto de emergencia</h2><p class="sub m0">Para saber a quién llamar si te pasa algo en clase. Solo lo ve ${esc(C.COACH)}.</p><button class="btn" data-act="goEm">Agregar ahora</button></div>` : ""}
     <div class="card"><div class="row between"><div><p class="eyebrow">Próxima clase · ${R.fmtD(tm)} · ${R.HOURS}</p><h2>${R.clsName(tm)} · ${inL ? "tienes lugar" : inW ? "estás en espera" : "no has reservado"}</h2></div><span class="pill ${inL ? "ok" : inW ? "warn" : "mute"}">${r.list.length}/${R.CUPO}</span></div>
       <p class="eyebrow m0">Quién viene</p>${whoHTML(r.list)}
       ${bookBtn(tm)}</div>
@@ -345,6 +346,10 @@
       <label>Nivel<select id="meL">${["Principiante", "Intermedio", "Avanzado"].map(l => `<option ${ME.level === l ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label>En el ranking aparezco<select id="meH"><option value="0" ${ME.hide_rank ? "" : "selected"}>Con mi nombre</option><option value="1" ${ME.hide_rank ? "selected" : ""}>Oculto para los demás</option></select></label>
       <button class="btn" type="submit">Guardar</button></form></div>
+    ${D.emergency === null ? "" : (() => { const e = emOf(ME.id) || {}; return `<div class="card" id="emCard"><h2>Contacto de emergencia</h2><p class="sub m0">A quién llamamos si te pasa algo en clase. Solo lo ve ${esc(C.COACH)}.</p>
+      <form class="emForm col" data-id="${ME.id}"><label>Nombre<input name="n" maxlength="60" required value="${esc(e.name || "")}" placeholder="ej. Laura (mamá)"></label>
+      <label>Celular<input name="t" maxlength="20" inputmode="tel" required value="${esc(e.phone || "")}" placeholder="33 0000 0000"></label>
+      <button class="btn" type="submit">Guardar contacto</button></form></div>`; })()}
     <div class="card"><h2>Mi cumpleaños</h2><form id="bdayForm" class="col">
       <label>Fecha de nacimiento<input id="bdY" type="date" value="${esc(bd && bd.bday || "")}" max="${T()}" required></label>
       <label>Quién puede verlo<select id="bdV"><option value="0" ${bd && bd.public ? "" : "selected"}>Solo ${esc(C.COACH)}</option><option value="1" ${bd && bd.public ? "selected" : ""}>Todo el club</option></select></label>
@@ -432,7 +437,7 @@
   // ---------- Contactos de emergencia (solo coach) ----------
   const emOf = id => (D.emergency || []).find(x => x.user_id === id) || null;
   const telHref = p => "tel:" + String(p || "").replace(/[^\d+]/g, "");
-  const emLine = id => { const e = emOf(id); return e ? `<div class="full emline">🆘 <b>${esc(e.name || "Contacto")}</b>${e.phone ? ` · <a href="${esc(telHref(e.phone))}">${esc(e.phone)}</a>` : ""}</div>` : ""; };
+  const emLine = id => { const e = emOf(id); if (!e && D.emergency) return `<div class="full meta">Sin contacto de emergencia</div>`; return e ? `<div class="full emline">🆘 <b>${esc(e.name || "Contacto")}</b>${e.phone ? ` · <a href="${esc(telHref(e.phone))}">${esc(e.phone)}</a>` : ""}</div>` : ""; };
   const emForm = id => { const e = emOf(id) || {};
     if (D.emergency === null) return `<p class="full warnbox">Falta activar esta función en Supabase (archivo 05_emergencia.sql).</p>`;
     return `<form class="emForm full col" data-id="${id}"><p class="eyebrow m0">Contacto de emergencia de ${esc(first(id))}</p>
@@ -628,6 +633,7 @@
       case "install": if (installEvt) { installEvt.prompt(); installEvt = null; } return;
       case "logout": return api.signOut().then(() => { SES = null; ME = null; D = null; ui.login = { step: "login", email: "" }; render(); });
       case "loginMode": ui.login.step = v; return render();
+      case "goEm": ui.tab = "perfil"; ui.pf = "perfil"; render(); { const c = document.getElementById("emCard"); if (c) c.scrollIntoView({ behavior: "smooth", block: "center" }); } return;
       case "emOpen": ui.emOpen = ui.emOpen === id ? null : id; return render();
       case "pwOpen": ui.pwOpen = ui.pwOpen === id ? null : id; return render();
       case "recheck": return boot();
