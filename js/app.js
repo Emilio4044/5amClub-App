@@ -44,7 +44,7 @@
     const t = T(), from = [R.monthStart(t), R.weekStart(t), R.add(t, -31)].sort()[0], to = R.add(t, 14);
     const coach = isCoach();
     const q = await Promise.all([
-      api.profiles(), api.memberships(), api.bookings(from, to), api.bookings(R.add(t, -400), t, true),
+      api.profiles(), api.memberships(), api.bookings(R.add(t, -120), to), api.bookings(R.add(t, -400), t, true),
       api.wods(R.add(t, -7), to), api.results(from, R.add(t, 1)), api.posts(), api.questions(), api.messages(),
       api.events(), api.settings(), api.clubBirthdays(), api.measurements(), api.myBirthday(),
       coach ? api.allBirthdays() : Promise.resolve([])
@@ -60,30 +60,49 @@
   };
   const wodOf = d => D.wods.find(w => w.class_date === d) || null;
 
-  // Puntos: llegar +10, no llegar habiendo reservado −5, registrar resultado +5, 3 clases en la semana +20
+  // Puntos: llegar +10, no llegar habiendo reservado −5, registrar resultado +5,
+  // y extra por racha (clases lun/mié/vie seguidas sin faltar): desde la 3ª +2, 6ª +4, 9ª +6, 12ª +10
+  const STREAK_BONUS = [[12, 10], [9, 6], [6, 4], [3, 2]];
+  const bonusFor = n => (STREAK_BONUS.find(([k]) => n >= k) || [0, 0])[1];
+  // Días en que sí hubo clase: lun/mié/vie con al menos un check-in (si se cancela una clase, no rompe la racha)
+  function heldDays() {
+    const t = T(), s = new Set();
+    for (const b of D.bookings) if (b.checked_in === true && R.isPack(b.class_date) && b.class_date <= t) s.add(b.class_date);
+    return [...s].sort();
+  }
+  // Para cada miembro: posición en la racha de cada clase que asistió, y racha actual
+  function streaks() {
+    const days = heldDays(), att = {}, t = T();
+    for (const b of D.bookings) if (b.checked_in === true) (att[b.user_id] = att[b.user_id] || new Set()).add(b.class_date);
+    const out = {};
+    for (const u in att) {
+      let n = 0; const pos = {};
+      for (const d of days) {
+        if (att[u].has(d)) { n++; pos[d] = n; }
+        else if (d !== t) n = 0;           // la clase de hoy sin check-in aún no rompe la racha
+      }
+      out[u] = { n, pos };
+    }
+    return out;
+  }
   function points(from, to) {
-    const p = {}, wk = {}, add = (u, n) => p[u] = (p[u] || 0) + n, t = T();
+    const p = {}, add = (u, n) => p[u] = (p[u] || 0) + n, t = T(), S = streaks();
     for (const b of D.bookings) {
       if (b.class_date < from || b.class_date > to || b.class_date > t || b.status !== "booked") continue;
-      if (b.checked_in === true) { add(b.user_id, 10); const k = b.user_id + "|" + R.weekStart(b.class_date); wk[k] = (wk[k] || 0) + 1; }
+      if (b.checked_in === true) add(b.user_id, 10 + bonusFor(((S[b.user_id] || {}).pos || {})[b.class_date] || 0));
       else if (b.checked_in === false) add(b.user_id, -5);
     }
-    for (const k in wk) if (wk[k] >= 3) add(k.split("|")[0], 20);
     for (const r of D.results) if (r.class_date >= from && r.class_date <= to) add(r.user_id, 5);
     return p;
   }
   function board(kind) {
     const t = T(), from = kind === "semana" ? R.weekStart(t) : R.monthStart(t), p = points(from, t);
-    return members().concat(isCoach() ? [] : []).map(m => ({ ...m, p: p[m.id] || 0 })).sort((a, b) => b.p - a.p || (a.name || "").localeCompare(b.name || ""));
+    return members().map(m => ({ ...m, p: p[m.id] || 0 })).sort((a, b) => b.p - a.p || (a.name || "").localeCompare(b.name || ""));
   }
-  // Racha: semanas seguidas con 2 o más clases (la semana actual no rompe la racha)
-  function streakOf(dates) {
-    const c = {}; dates.forEach(d => { const w = R.weekStart(d); c[w] = (c[w] || 0) + 1; });
-    let w = R.weekStart(T()), n = 0;
-    if ((c[w] || 0) >= 2) n++;
-    w = R.add(w, -7);
-    while ((c[w] || 0) >= 2) { n++; w = R.add(w, -7); }
-    return { n, thisWeek: c[R.weekStart(T())] || 0 };
+  // Racha: clases seguidas (lun/mié/vie) sin faltar
+  function streakOf(id) {
+    const n = (streaks()[id] || { n: 0 }).n, next = bonusFor(n + 1), nxt = STREAK_BONUS.slice().reverse().find(([k]) => k > n + 1);
+    return { n, next, nextAt: nxt ? nxt[0] : 0, nextBonus: nxt ? nxt[1] : 10 };
   }
   const myCheckins = () => D.mine.filter(b => b.checked_in === true).map(b => b.class_date);
   const checkinsOf = id => D.bookings.filter(b => b.user_id === id && b.checked_in === true).map(b => b.class_date);
@@ -160,12 +179,12 @@
 
   M.hoy = () => {
     const t = T(), tm = R.nextClass(), r = bk(tm), inL = r.list.includes(ME.id), inW = r.wait.includes(ME.id);
-    const w = wodOf(tm), st = streakOf(myCheckins()), gm = clubMonth(), goal = (D.settings && D.settings.goal) || 120;
+    const w = wodOf(tm), st = streakOf(ME.id), gm = clubMonth(), goal = (D.settings && D.settings.goal) || 120;
     const now = new Date(), afterStart = now.getHours() > 5 || (now.getHours() === 5 && now.getMinutes() >= 30);
     const wt = wodOf(t), showRes = R.isClass(t) && afterStart && wt && wt.type !== "none";
     const mine = D.results.find(x => x.user_id === ME.id && x.class_date === t);
     const best = D.results.filter(x => x.class_date === t && x.shared && x.type === (wt && wt.type)).sort(scoreCmp).slice(0, 5);
-    const falta = 2 - st.thisWeek;
+    const wk = myCheckins().filter(d => d >= R.weekStart(t)).length;
     return `<div><p class="eyebrow">${R.DOW[R.parse(t).getDay()]} ${R.fmt(t)}</p><h1>Buenos días, ${esc((ME.name || "").split(" ")[0])}</h1></div>
     ${payBanner()}
     <div class="card"><div class="row between"><div><p class="eyebrow">Próxima clase · ${R.fmtD(tm)} · ${R.HOURS}</p><h2>${R.clsName(tm)} · ${inL ? "tienes lugar" : inW ? "estás en espera" : "no has reservado"}</h2></div><span class="pill ${inL ? "ok" : inW ? "warn" : "mute"}">${r.list.length}/${R.CUPO}</span></div>
@@ -182,9 +201,9 @@
         <button class="btn full" type="submit">Guardar resultado · +5 pts</button></form>`}</div>
       <div class="card"><div class="row between"><h2>Mejores marcas de hoy</h2><span class="meta">${best.length}</span></div>
       <ul class="plain">${best.map((x, i) => `<li><span class="rank-n">${i + 1}</span>${av(x.user_id)}<span class="grow name">${esc(nameOf(x.user_id))}</span><span class="pts">${esc(scoreText(x))}</span></li>`).join("") || '<li class="empty">Aún nadie registra.</li>'}</ul></div>` : ""}
-    <div class="card"><p class="eyebrow">Tu semana</p>
-      <div class="kpis"><div class="kpi"><p class="eyebrow">Clases</p><span class="big">${st.thisWeek}</span><span class="meta">esta semana</span></div><div class="kpi"><p class="eyebrow">Racha</p><span class="big">${st.n} sem</span><span class="meta">2+ clases por semana</span></div></div>
-      <p class="sub m0">${falta <= 0 ? "¡Semana cumplida! Tu racha sigue viva." : "Te " + (falta === 1 ? "falta 1 clase" : "faltan 2 clases") + " esta semana para tu racha."}</p></div>
+    <div class="card"><p class="eyebrow">Tu racha</p>
+      <div class="kpis"><div class="kpi"><p class="eyebrow">Seguidas</p><span class="big">${st.n} 🔥</span><span class="meta">clases sin faltar</span></div><div class="kpi"><p class="eyebrow">Esta semana</p><span class="big">${wk}</span><span class="meta">clases</span></div></div>
+      <p class="sub m0">${st.next ? "Tu próxima clase vale <b>+" + (10 + st.next) + " puntos</b> (+" + st.next + " por racha)." + (st.nextAt ? " Desde la " + st.nextAt + "ª seguida: +" + st.nextBonus + " extra." : " ¡Racha al máximo!") : "Desde tu " + st.nextAt + "ª clase seguida ganas +" + st.nextBonus + " puntos extra por clase."} Si faltas, empieza de cero.</p></div>
     <div class="card"><div class="row between"><h2>Meta del club</h2><span class="meta">${gm} / ${goal} clases</span></div><div class="bar"><i style="width:${Math.min(100, gm / goal * 100)}%"></i></div>
       <p class="sub m0">${gm >= goal ? "¡Meta lograda! Entre todos lo hicimos." : "Faltan " + (goal - gm) + " asistencias este mes entre todos."}</p></div>`;
   };
@@ -237,7 +256,7 @@
       ${meI > 0 ? `<p class="sub m0">Te faltan ${b[meI - 1].p - b[meI].p + 1} puntos para rebasar al #${meI}.</p>` : `<p class="sub m0">Vas en primer lugar.</p>`}</div>` : ""}
     <div class="card"><ul class="plain">${b.map((m, i) => `<li class="${m.id === ME.id ? "me" : ""}"><span class="rank-n">${i + 1}</span>${m.hide_rank && m.id !== ME.id ? `<div class="av" style="background:#9a948a">?</div>` : av(m.id)}<div class="grow"><div class="name">${esc(show(m))}</div><div class="meta">${esc(m.level || "")}</div></div><span class="pts">${m.p}</span></li>`).join("") || '<li class="empty">Aún no hay miembros.</li>'}</ul></div>
     <div class="card"><h2>Cómo se ganan puntos</h2><ul class="plain wod">
-      <li><span>Asistir a clase (check-in)</span><span>+10</span></li><li><span>Registrar tu resultado</span><span>+5</span></li><li><span>3 clases en la semana</span><span>+20</span></li><li><span>Reservar y no llegar</span><span>−5</span></li></ul></div>`;
+      <li><span>Asistir a clase (check-in)</span><span>+10</span></li><li><span>Registrar tu resultado</span><span>+5</span></li><li><span>Racha: 3ª a 5ª clase seguida</span><span>+2 extra</span></li><li><span>Racha: 6ª a 8ª clase seguida</span><span>+4 extra</span></li><li><span>Racha: 9ª a 11ª clase seguida</span><span>+6 extra</span></li><li><span>Racha: desde la 12ª clase seguida</span><span>+10 extra</span></li><li><span>Reservar y no llegar</span><span>−5</span></li></ul><p class="sub m0">La racha cuenta las clases de lunes, miércoles y viernes seguidas. Si faltas a una, vuelve a empezar.</p></div>`;
   };
 
   function feedHTML() {
@@ -308,14 +327,14 @@
     <div class="card"><h2>Historial</h2><ul class="plain">${rows.slice().reverse().map(r => `<li><div class="grow"><b>${R.fmt(r.date)}</b><div class="meta">${BM.filter(([key]) => r[key] != null).map(([key, l, u]) => `${l} <b>${nf(+r[key])} ${u}</b>`).join(" · ")}${r.note ? "<br>" + esc(r.note) : ""}</div></div><button class="btn sm ghost" data-act="measDel" data-id="${r.id}">Borrar</button></li>`).join("") || '<li class="empty">Aún no hay mediciones.</li>'}</ul></div>`;
   };
   M.perfilMain = () => {
-    const ci = myCheckins(), st = streakOf(ci), month = ci.filter(d => d >= R.monthStart()).length, b = board("mes"), pos = b.findIndex(m => m.id === ME.id) + 1;
+    const ci = myCheckins(), st = streakOf(ME.id), month = ci.filter(d => d >= R.monthStart()).length, b = board("mes"), pos = b.findIndex(m => m.id === ME.id) + 1;
     const m = ms(ME.id), ps = R.payState(m && m.paid_until), hasRes = D.results.some(r => r.user_id === ME.id);
     const badges = [["Primera clase", ci.length >= 1], ["10 clases", ci.length >= 10], ["25 clases", ci.length >= 25], ["50 clases", ci.length >= 50], ["100 clases", ci.length >= 100],
-      ["Racha 4 sem", st.n >= 4], ["Racha 8 sem", st.n >= 8], ["Racha 12 sem", st.n >= 12], ["Mes completo", month >= 12], ["Primer yoga", ci.some(R.isYoga)], ["Primer resultado", hasRes], ["Madrugador", true]];
+      ["Racha de 6", st.n >= 6], ["Racha de 12", st.n >= 12], ["Racha de 24", st.n >= 24], ["Mes completo", month >= 12], ["Primer yoga", ci.some(R.isYoga)], ["Primer resultado", hasRes], ["Madrugador", true]];
     const bd = D.myBd;
     return `<div class="row">${av(ME.id, 60)}<div><h1>${esc(ME.name)}</h1><p class="sub">${esc(ME.level || "")} · miembro desde ${R.MONTHS[new Date(ME.created_at).getMonth()]} ${new Date(ME.created_at).getFullYear()}</p></div></div>
     <div class="kpis"><div class="kpi"><p class="eyebrow">Clases</p><span class="big">${ci.length}</span><span class="meta">en total</span></div><div class="kpi"><p class="eyebrow">Este mes</p><span class="big">${month}</span><span class="meta">clases</span></div>
-      <div class="kpi"><p class="eyebrow">Racha</p><span class="big">${st.n} sem</span></div><div class="kpi"><p class="eyebrow">Ranking mes</p><span class="big">${pos ? "#" + pos : "—"}</span></div></div>
+      <div class="kpi"><p class="eyebrow">Racha</p><span class="big">${st.n} 🔥</span><span class="meta">clases seguidas</span></div><div class="kpi"><p class="eyebrow">Ranking mes</p><span class="big">${pos ? "#" + pos : "—"}</span></div></div>
     ${isCoach() ? "" : `<div class="card"><div class="row between"><h2>Pago (${R.PACK} clases)</h2><span class="pill ${ps.k}">${ps.l}</span></div>${payBanner()}
       <p class="sub m0">${m && m.last_pay ? "Último pago " + R.fmt(m.last_pay) + (m.method ? " por " + esc(m.method.toLowerCase()) : "") + ". " : ""}Las clases se cuentan aunque no vengas. Yoga y eventos no cuentan. Pagas en efectivo o transferencia directo con ${esc(C.COACH)}.</p></div>`}
     <div class="card"><div class="row between"><h2>Logros</h2><span class="meta">${badges.filter(x => x[1]).length} de ${badges.length}</span></div><div class="badges">${badges.map(([n, ok]) => `<span class="pill ${ok ? "acc" : "mute"}">${ok ? "✓ " : ""}${n}</span>`).join("")}</div></div>
@@ -418,8 +437,8 @@
     return `<div><h1>Miembros</h1><p class="sub">${R.MONTHS[new Date().getMonth()]} ${new Date().getFullYear()}</p></div>
     <div class="kpis"><div class="kpi"><p class="eyebrow">Miembros</p><span class="big">${L.length}/20</span><span class="meta">meta del club</span></div><div class="kpi"><p class="eyebrow">Al corriente</p><span class="big">${paid}/${L.length}</span></div>
       <div class="kpi"><p class="eyebrow">Asistencias</p><span class="big">${clubMonth()}</span><span class="meta">este mes · meta ${goal}</span></div><div class="kpi"><p class="eyebrow">Promedio</p><span class="big">${days.length ? (tot / days.length).toFixed(1) : "—"}</span><span class="meta">reservas por clase</span></div></div>
-    <div class="card"><ul class="plain">${L.map(m => { const ps = payOf(m.id), st = streakOf(checkinsOf(m.id)), mc = monthCls(m.id), risk = st.n === 0 && mc < 4;
-      return `<li class="wrap">${av(m.id)}<div class="grow"><div class="name">${esc(m.name)}</div><div class="meta">${mc} clases este mes · racha ${st.n} sem${m.phone ? " · " + esc(m.phone) : ""}</div></div>
+    <div class="card"><ul class="plain">${L.map(m => { const ps = payOf(m.id), st = streakOf(m.id), mc = monthCls(m.id), risk = st.n === 0 && mc < 4;
+      return `<li class="wrap">${av(m.id)}<div class="grow"><div class="name">${esc(m.name)}</div><div class="meta">${mc} clases este mes · racha ${st.n} clases${m.phone ? " · " + esc(m.phone) : ""}</div></div>
         <div class="col end">${risk ? '<span class="pill warn">Revisar</span>' : ""}<span class="pill ${ps.k}">${ps.l}</span><button class="btn ghost sm" data-act="msgTo" data-id="${m.id}">Mensaje</button><button class="btn ghost sm" data-act="pwOpen" data-id="${m.id}">Contraseña</button></div>
         ${ui.pwOpen === m.id ? `<form class="resetPwForm full row" data-id="${m.id}"><input placeholder="Nueva contraseña (mín. 6)" minlength="6" maxlength="40" required autocomplete="off"><button class="btn sm" type="submit">Guardar</button></form>` : ""}</li>`; }).join("") || '<li class="empty">Aún no hay miembros.</li>'}</ul>
       <p class="sub m0">“Revisar” marca a quien lleva racha 0 y menos de 4 clases este mes.</p></div>
