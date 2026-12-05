@@ -12,5 +12,9 @@ window.APP_CONFIG = {
   PHONE: "+52 33 3410 0669",
   PHONE_WA: "523334100669",
   EMAIL: "emilio88@gmx.net",
-  PLACE: "Las Cañadas, Zapopan"
+  PLACE: "Las Cañadas, Zapopan",
+
+  // Pago de arranque: quien sea aceptado antes de la siguiente fecha de pago
+  // ya queda "al corriente" hasta este día (último viernes pagado). Vacío = desactivado.
+  PREPAGO_HASTA: "2026-12-18"
 };

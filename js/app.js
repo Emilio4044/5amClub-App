@@ -602,7 +602,12 @@
       case "evGo": return act(() => api.setGoing(pid, on), on ? "¡Anotado!" : "Participación cancelada");
       case "evDel": if (!sure("¿Borrar este evento?")) return; return act(() => api.deleteEvent(pid), "Evento borrado");
       case "measDel": return act(() => api.deleteMeasurement(pid), "Medición borrada");
-      case "approve": return act(async () => { await api.setRole(id, "member"); ui.atab = "pagos"; ui.payOpen = id; }, "Aceptado. Registra su primer pago.");
+      case "approve": {
+        // Hasta la próxima fecha de pago del club, los nuevos entran ya pagados (PREPAGO_HASTA)
+        const pre = C.PREPAGO_HASTA, prepaid = pre && R.today() < R.nextPayDay(pre);
+        if (prepaid) return act(async () => { await api.setRole(id, "member"); await api.registerPayment(id, { method: "Pago de arranque", paid_until: pre }); }, "Aceptado · al corriente, próximo pago " + R.fmtD(R.nextPayDay(pre)));
+        return act(async () => { await api.setRole(id, "member"); ui.atab = "pagos"; ui.payOpen = id; }, "Aceptado. Registra su primer pago.");
+      }
       case "reject": if (!sure("¿Rechazar esta solicitud?")) return; return act(() => api.setRole(id, "rejected"), "Solicitud rechazada");
       case "remind": { const m = prof(id), x = ms(id), pu = x && x.paid_until, ps = R.payState(pu);
         return copy(`Hola ${first(id)}, ${ps.k === "warn" ? "tu paquete de " + R.PACK + " clases terminó el " + R.fmt(pu) + ". Te quedan clases de cortesía hasta el " + R.fmtD(R.graceEnd(pu)) + "." : "tu paquete del " + C.CLUB + " ya terminó y la app no te deja reservar."} Cuando puedas, me pasas el pago (efectivo o transferencia) y lo registro. ¡Gracias! 💪`); }
