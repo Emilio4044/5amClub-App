@@ -47,10 +47,11 @@
       api.profiles(), api.memberships(), api.bookings(R.add(t, -120), to), api.bookings(R.add(t, -400), t, true),
       api.wods(R.add(t, -7), to), api.results(from, R.add(t, 1)), api.posts(), api.questions(), api.messages(),
       api.events(), api.settings(), api.clubBirthdays(), api.measurements(), api.myBirthday(),
-      coach ? api.allBirthdays() : Promise.resolve([])
+      coach ? api.allBirthdays() : Promise.resolve([]),
+      coach ? api.emergencyContacts().catch(e => { console.warn(e); return null; }) : Promise.resolve([])
     ]);
-    const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd] = q;
-    D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd };
+    const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency] = q;
+    D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency };
     const me = profiles.find(p => p.id === ME.id); if (me) ME = me;
   }
 
@@ -428,6 +429,17 @@
       <button class="btn ghost" data-act="copy" data-v="${esc(location.origin + location.pathname)}">Copiar link de la app</button></div>`;
   };
 
+  // ---------- Contactos de emergencia (solo coach) ----------
+  const emOf = id => (D.emergency || []).find(x => x.user_id === id) || null;
+  const telHref = p => "tel:" + String(p || "").replace(/[^\d+]/g, "");
+  const emLine = id => { const e = emOf(id); return e ? `<div class="full emline">🆘 <b>${esc(e.name || "Contacto")}</b>${e.phone ? ` · <a href="${esc(telHref(e.phone))}">${esc(e.phone)}</a>` : ""}</div>` : ""; };
+  const emForm = id => { const e = emOf(id) || {};
+    if (D.emergency === null) return `<p class="full warnbox">Falta activar esta función en Supabase (archivo 05_emergencia.sql).</p>`;
+    return `<form class="emForm full col" data-id="${id}"><p class="eyebrow m0">Contacto de emergencia de ${esc(first(id))}</p>
+      <div class="grid2"><label>Nombre<input name="n" maxlength="60" value="${esc(e.name || "")}" placeholder="ej. Laura (mamá)"></label>
+      <label>Celular<input name="t" maxlength="20" inputmode="tel" value="${esc(e.phone || "")}" placeholder="33 0000 0000"></label></div>
+      <div class="row end"><button class="btn ghost sm" type="button" data-act="emOpen" data-id="${id}">Cancelar</button><button class="btn sm" type="submit">Guardar</button></div></form>`; };
+
   A.miembros = () => {
     const L = members(), t = T(), from = R.add(t, -31), goal = (D.settings && D.settings.goal) || 120;
     const days = R.classDays(from, t).filter(d => d < R.nextClass()).reverse();
@@ -439,7 +451,9 @@
       <div class="kpi"><p class="eyebrow">Asistencias</p><span class="big">${clubMonth()}</span><span class="meta">este mes · meta ${goal}</span></div><div class="kpi"><p class="eyebrow">Promedio</p><span class="big">${days.length ? (tot / days.length).toFixed(1) : "—"}</span><span class="meta">reservas por clase</span></div></div>
     <div class="card"><ul class="plain">${L.map(m => { const ps = payOf(m.id), st = streakOf(m.id), mc = monthCls(m.id), risk = st.n === 0 && mc < 4;
       return `<li class="wrap">${av(m.id)}<div class="grow"><div class="name">${esc(m.name)}</div><div class="meta">${mc} clases este mes · racha ${st.n} clases${m.phone ? " · " + esc(m.phone) : ""}</div></div>
-        <div class="col end">${risk ? '<span class="pill warn">Revisar</span>' : ""}<span class="pill ${ps.k}">${ps.l}</span><button class="btn ghost sm" data-act="msgTo" data-id="${m.id}">Mensaje</button><button class="btn ghost sm" data-act="pwOpen" data-id="${m.id}">Contraseña</button></div>
+        <div class="col end">${risk ? '<span class="pill warn">Revisar</span>' : ""}<span class="pill ${ps.k}">${ps.l}</span><button class="btn ghost sm" data-act="msgTo" data-id="${m.id}">Mensaje</button><button class="btn ghost sm" data-act="pwOpen" data-id="${m.id}">Contraseña</button><button class="btn ghost sm" data-act="emOpen" data-id="${m.id}">Emergencia</button></div>
+        ${emLine(m.id)}
+        ${ui.emOpen === m.id ? emForm(m.id) : ""}
         ${ui.pwOpen === m.id ? `<form class="resetPwForm full row" data-id="${m.id}"><input placeholder="Nueva contraseña (mín. 6)" minlength="6" maxlength="40" required autocomplete="off"><button class="btn sm" type="submit">Guardar</button></form>` : ""}</li>`; }).join("") || '<li class="empty">Aún no hay miembros.</li>'}</ul>
       <p class="sub m0">“Revisar” marca a quien lleva racha 0 y menos de 4 clases este mes.</p></div>
     <div class="card g0"><h2>Último mes</h2><p class="sub mb6">${plural(days.length, "clase", "clases")} · ${tot} reservas</p>${days.map(d => { const r = bk(d), came = r.rows.filter(b => b.checked_in === true).length, dt = R.parse(d);
@@ -614,6 +628,7 @@
       case "install": if (installEvt) { installEvt.prompt(); installEvt = null; } return;
       case "logout": return api.signOut().then(() => { SES = null; ME = null; D = null; ui.login = { step: "login", email: "" }; render(); });
       case "loginMode": ui.login.step = v; return render();
+      case "emOpen": ui.emOpen = ui.emOpen === id ? null : id; return render();
       case "pwOpen": ui.pwOpen = ui.pwOpen === id ? null : id; return render();
       case "recheck": return boot();
       case "demoReset": api.demoReset(); return boot().then(() => toast("Demo reiniciada"));
@@ -681,6 +696,10 @@
     }
     if (f.classList.contains("cmForm")) { const text = f.querySelector("input").value.trim(); return act(() => api.addComment(+f.dataset.id || f.dataset.id, text)); }
     if (f.classList.contains("ansForm")) { const a = f.querySelector("input").value.trim(); return act(() => api.answer(+f.dataset.id || f.dataset.id, a), "Respuesta publicada"); }
+    if (f.classList.contains("emForm")) {
+      const uid = f.dataset.id, n = f.elements.n.value.trim(), t = f.elements.t.value.trim();
+      return act(async () => { await api.saveEmergency(uid, n, t); ui.emOpen = null; }, n || t ? "Contacto de emergencia guardado" : "Contacto de emergencia borrado");
+    }
     if (f.classList.contains("resetPwForm")) {
       const pw = f.querySelector("input").value.trim(), uid = f.dataset.id;
       if (pw.length < 6) return toast("Mínimo 6 caracteres");

@@ -33,7 +33,7 @@ Solange in `js/config.js` keine Supabase-Daten stehen, läuft die App im Demo-Mo
 1. Auf <https://supabase.com> ein kostenloses Konto anlegen und dann **New project** wählen (Region z. B. *East US*, ein Datenbank-Passwort vergeben und gut aufbewahren).
 2. **SQL Editor → New query** öffnen. Den Inhalt von `supabase/schema.sql` einfügen.
    **Wichtig:** Ganz unten `CORREO_DEL_COACH@ejemplo.com` durch die E-Mail-Adresse ersetzen, mit der du dich als Coach anmeldest. Dann **Run** drücken.
-3. Im **SQL Editor** in neuen Abfragen zusätzlich `supabase/02_passwort.sql` (Passwörter zurücksetzen) und `supabase/03_permisos.sql` (Zugriffsrechte für angemeldete Nutzer) ausführen.
+3. Im **SQL Editor** in neuen Abfragen zusätzlich `supabase/02_passwort.sql` (Passwörter zurücksetzen) , `supabase/03_permisos.sql` (Zugriffsrechte für angemeldete Nutzer) und `supabase/05_emergencia.sql` (Notfallkontakte, nur für den Coach sichtbar) ausführen.
 4. **Authentication → Sign In / Providers → Email**: **Confirm email** ausschalten und speichern. Supabase verschickt ohne eigenen Mailserver keine E-Mails an deine Mitglieder, deshalb läuft die Anmeldung ohne Bestätigungs-E-Mail.
 5. **Project Settings → API Keys**: *Project URL* und den *anon public* Key in `js/config.js` eintragen. Der anon-Key darf öffentlich sein, die Daten schützen die Regeln in der Datenbank.
 

@@ -108,6 +108,12 @@ window.makeSupabaseApi = function (C) {
     async allBirthdays() { return ok(await sb.from("birthdays").select("*")); },   // el coach ve todos
     async saveBirthday(bday, isPublic) { ok(await sb.from("birthdays").upsert({ user_id: uid, bday, public: isPublic })); },
     async clubBirthdays() { return ok(await sb.rpc("club_birthdays")); },
+    // Contactos de emergencia: solo el coach (RLS)
+    async emergencyContacts() { return ok(await sb.from("emergency_contacts").select("*")); },
+    async saveEmergency(userId, name, phone) {
+      if (!name && !phone) ok(await sb.from("emergency_contacts").delete().eq("user_id", userId));
+      else ok(await sb.from("emergency_contacts").upsert({ user_id: userId, name, phone, updated_at: new Date().toISOString() }));
+    },
 
     // ---------- Club ----------
     async settings() { const r = ok(await sb.from("club_config").select("goal").maybeSingle()); return r || { goal: 120 }; },

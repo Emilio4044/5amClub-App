@@ -169,3 +169,7 @@ nav button[aria-current="page"] span{font-weight:800}
   .role button{padding:6px 9px;font-size:13px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.warnbox{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:12px 14px;font-weight:600;margin:0}
+.emline{font-size:15px;background:var(--bad-soft);border-radius:10px;padding:8px 12px}
+.emline a{color:inherit;font-weight:700}

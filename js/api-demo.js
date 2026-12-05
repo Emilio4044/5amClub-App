@@ -168,6 +168,8 @@ window.makeDemoApi = function () {
     async myBirthday() { return clone(D().birthdays.find(b => b.user_id === meId()) || null); },
     async allBirthdays() { return clone(D().birthdays); },
     async saveBirthday(bday, isPublic) { const L = D().birthdays, b = L.find(x => x.user_id === meId()); if (b) Object.assign(b, { bday, public: isPublic }); else L.push({ user_id: meId(), bday, public: isPublic }); save(); },
+    async emergencyContacts() { return isCoach() ? clone(D().emergency || []) : []; },
+    async saveEmergency(userId, name, phone) { const L = (D().emergency = (D().emergency || []).filter(x => x.user_id !== userId)); if (name || phone) L.push({ user_id: userId, name, phone }); save(); },
     async clubBirthdays() { return D().birthdays.filter(b => b.public || isCoach()).map(b => ({ user_id: b.user_id, month: +b.bday.slice(5, 7), day: +b.bday.slice(8, 10) })); },
 
     async settings() { return clone(D().settings); },
