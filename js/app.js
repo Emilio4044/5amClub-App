@@ -428,7 +428,7 @@
     ${P.map(a => `<div class="card"><div class="row">${av(a.id)}<div class="grow"><div class="name">${esc(a.name)}</div><div class="meta">${esc(a.level || "")} · ${R.ago(a.created_at)}</div></div></div>
       <div class="sub">Objetivo: ${esc(a.goal || "—")}</div>
       <div class="row between wrap"><span class="copy">${esc(a.phone || "")}</span>${a.phone ? `<a class="btn ghost sm" href="https://wa.me/52${esc(String(a.phone).replace(/\D/g, "").slice(-10))}" target="_blank" rel="noopener">WhatsApp</a>` : ""}</div>
-      <div class="row end"><button class="btn ghost sm" data-act="reject" data-id="${a.id}">Rechazar</button><button class="btn sm" data-act="approve" data-id="${a.id}">Aceptar</button></div></div>`).join("") || '<div class="card"><p class="empty">No hay solicitudes pendientes.</p></div>'}
+      <div class="row end"><button class="btn ghost sm" data-act="reject" data-id="${a.id}">Rechazar</button><button class="btn ghost sm" data-act="approveTrial" data-id="${a.id}">Aceptar · 2 semanas gratis</button><button class="btn sm" data-act="approve" data-id="${a.id}">Aceptar</button></div></div>`).join("") || '<div class="card"><p class="empty">No hay solicitudes pendientes.</p></div>'}
     ${R0 ? `<p class="sub">${plural(R0, "persona entró", "personas entraron")} pero aún no ha llenado su registro.</p>` : ""}
     <div class="card"><h2>Invitar a alguien</h2><p class="sub m0">Mándale el link de la app. Entra con su correo, llena su registro y te aparece aquí.</p>
       <button class="btn ghost" data-act="copy" data-v="${esc(location.origin + location.pathname)}">Copiar link de la app</button></div>`;
@@ -621,6 +621,14 @@
       case "evGo": return act(() => api.setGoing(pid, on), on ? "¡Anotado!" : "Participación cancelada");
       case "evDel": if (!sure("¿Borrar este evento?")) return; return act(() => api.deleteEvent(pid), "Evento borrado");
       case "measDel": return act(() => api.deleteMeasurement(pid), "Medición borrada");
+      case "approveTrial": {
+        // 2 semanas gratis = las 6 clases de lun/mié/vie a partir de hoy; después le toca pagar
+        let until = R.packDaysFrom(R.today(), 6)[5];
+        const pre = C.PREPAGO_HASTA; if (pre && R.today() < R.nextPayDay(pre) && pre > until) until = pre;
+        const nm = first(id);
+        if (!sure(`¿Aceptar a ${nm} con 2 semanas gratis (hasta el ${R.fmtD(until)})?`)) return;
+        return act(async () => { await api.setRole(id, "member"); await api.registerPayment(id, { method: "Prueba gratis 2 semanas", paid_until: until }); }, `Aceptado · gratis hasta el ${R.fmtD(until)}, primer pago ${R.fmtD(R.nextPayDay(until))}`);
+      }
       case "approve": {
         // Hasta la próxima fecha de pago del club, los nuevos entran ya pagados (PREPAGO_HASTA)
         const pre = C.PREPAGO_HASTA, prepaid = pre && R.today() < R.nextPayDay(pre);
