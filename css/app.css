@@ -176,3 +176,6 @@ nav button[aria-current="page"] span{font-weight:800}
 .card.accent{border-color:var(--accent);background:var(--accent-soft)}
 nav button{position:relative}
 nav .dot{position:absolute;top:2px;left:calc(50% + 6px);min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#d0261b;color:#fff;font:800 12px/20px var(--body);font-style:normal;text-align:center;box-shadow:0 0 0 2px var(--bg)}
+.card.welcome{background:var(--soft)}
+.note{font-size:15px;color:var(--muted);margin:0}
+.linkbtn{border:0;background:none;padding:0;font:inherit;color:var(--accent);font-weight:700;text-decoration:underline;cursor:pointer}

@@ -187,7 +187,7 @@
     const best = D.results.filter(x => x.class_date === t && x.shared && x.type === (wt && wt.type)).sort(scoreCmp).slice(0, 5);
     const wk = myCheckins().filter(d => d >= R.weekStart(t)).length;
     return `<div><p class="eyebrow">${R.DOW[R.parse(t).getDay()]} ${R.fmt(t)}</p><h1>Buenos días, ${esc((ME.name || "").split(" ")[0])}</h1></div>
-    ${payBanner()}
+    <div class="card welcome"><h2>¡Qué gusto que estés aquí! 🌅</h2><p class="m0">Esta es la app de nuestra comunidad: reserva tu clase, mira el entrenamiento del día, sigue tu racha y entérate de los eventos. ¡Nos vemos en clase!</p></div>
     ${(() => { const L = unreadIn(ME.id); return L.length ? `<div class="card accent"><h2>💬 ${L.length > 1 ? L.length + " mensajes nuevos" : "Mensaje nuevo"} de ${esc(C.COACH)}</h2><p class="m0">${esc(L[L.length - 1].body.slice(0, 140))}${L[L.length - 1].body.length > 140 ? "…" : ""}</p><button class="btn" data-act="goChat">Ver y responder</button></div>` : ""; })()}
     ${!isCoach() && D.emergency && !emOf(ME.id) ? `<div class="card accent"><h2>Agrega tu contacto de emergencia</h2><p class="sub m0">Para saber a quién llamar si te pasa algo en clase. Solo lo ve ${esc(C.COACH)}.</p><button class="btn" data-act="goEm">Agregar ahora</button></div>` : ""}
     <div class="card"><div class="row between"><div><p class="eyebrow">Próxima clase · ${R.fmtD(tm)} · ${R.HOURS}</p><h2>${R.clsName(tm)} · ${inL ? "tienes lugar" : inW ? "estás en espera" : "no has reservado"}</h2></div><span class="pill ${inL ? "ok" : inW ? "warn" : "mute"}">${r.list.length}/${R.CUPO}</span></div>
@@ -215,7 +215,7 @@
     const t = T(), days = R.classDays(R.nextClass(), R.add(t, 14)), m = ms(ME.id), ge = m && R.graceEnd(m.paid_until);
     const mine = D.mine.filter(b => b.checked_in === true && b.class_date >= R.monthStart()).length;
     return `<div><h1>Agenda</h1><p class="sub">Lunes y miércoles entrenamiento, viernes partner-workout en parejas, primer sábado del mes pilates y estiramiento · ${R.HOURS} am · cupo ${R.CUPO} · reservas y cancelaciones hasta las 22:00 del día anterior</p></div>
-    ${payBanner()}
+    ${(() => { const st = R.payState(m && m.paid_until).k; return !isCoach() && (!m || !m.paid_until || st === "bad") ? `<p class="note">Para reservar, revisa tu pago en <button class="linkbtn" data-act="goPerfil">tu perfil</button>.</p>` : ""; })()}
     <div class="card g0">${days.map(d => {
       const r = bk(d), dt = R.parse(d), grace = !isCoach() && m && m.paid_until && d > m.paid_until && d <= ge, lock = !isCoach() && (!m || !ge || d > ge);
       return `<div class="day"><div class="date"><span>${R.DOW[dt.getDay()]}</span><b>${dt.getDate()}</b></div>
@@ -673,6 +673,7 @@
       case "logout": return api.signOut().then(() => { SES = null; ME = null; D = null; ui.login = { step: "login", email: "" }; render(); });
       case "loginMode": ui.login.step = v; return render();
       case "goChat": ui.tab = "comunidad"; ui.com = "coach"; return render();
+      case "goPerfil": ui.tab = "perfil"; ui.pf = "perfil"; return render();
       case "goEm": ui.tab = "perfil"; ui.pf = "perfil"; render(); { const c = document.getElementById("emCard"); if (c) c.scrollIntoView({ behavior: "smooth", block: "center" }); } return;
       case "emOpen": ui.emOpen = ui.emOpen === id ? null : id; return render();
       case "pwOpen": ui.pwOpen = ui.pwOpen === id ? null : id; return render();
