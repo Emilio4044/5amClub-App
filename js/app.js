@@ -154,6 +154,9 @@
     if (t === "reps") return `<label class="full">Reps o puntos totales<input id="fT" type="number" inputmode="numeric" min="0" max="5000" required></label>`;
     return `<label>Rondas completas<input id="fR" type="number" inputmode="numeric" min="0" max="40" value="5" required></label><label>Reps extra<input id="fP" type="number" inputmode="numeric" min="0" max="200" value="0"></label>`;
   };
+  // Calentamiento y workout siempre por separado
+  const wodBody = w => `${w.note ? `<div class="warmup"><p class="eyebrow m0">🔥 Calentamiento</p><p class="m0">${esc(w.note).replace(/\n/g, "<br>")}</p></div>` : ""}
+    ${(w.items || []).length ? `${w.note ? '<p class="eyebrow m0 wodlbl">💪 Workout</p>' : ""}<ul class="plain wod">${w.items.map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join("")}</ul>` : ""}`;
   const stars = n => `<span class="stars">${"★".repeat(n || 0)}${"☆".repeat(5 - (n || 0))}</span>`;
 
   // ---------- Datos del reloj ----------
@@ -198,50 +201,70 @@
     const dt = R.parse(d), DOWL = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
     g.fillStyle = SOFT; g.font = "500 32px Figtree"; g.fillText(`${DOWL[dt.getDay()]} ${dt.getDate()} ${R.MON[dt.getMonth()]} · ${R.clsName(d)}`, X + L + 28, ly + 104, MAXW - L - 28);
     const top0 = ly + L + 70, FOOT = H - 130;
-    const oc = document.createElement("canvas"); oc.width = W; oc.height = H;
-    const endY = body(oc.getContext("2d"), top0 + 120);
+    let oc = document.createElement("canvas"); oc.width = W; oc.height = H;
+    let r = body(oc.getContext("2d"), top0 + 120, false);
+    if (r.cut) { oc = document.createElement("canvas"); oc.width = W; oc.height = H; r = body(oc.getContext("2d"), top0 + 70, true); }
+    const endY = r.end;
     const shift = Math.max(0, Math.round((FOOT - endY) / 2.2));
     g.drawImage(oc, 0, shift);
     // pie pequeño
     g.fillStyle = SOFT; g.font = "500 32px Figtree"; g.fillText("Mientras otros duermen, tú empiezas el día para ti.", X, H - 70, MAXW);
     return new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.92));
 
-    function body(g, y) {
+    function body(g, y, cmp) {
     const fit = (txt, font, size, max) => { let s = size; do { g.font = font.replace("{}", s + "px"); s -= 2; } while (g.measureText(txt).width > max && s > 20); };
     const box = (x, y, w_, h, r, fill, stroke) => { g.beginPath(); g.roundRect(x, y, w_, h, r); g.fillStyle = fill; g.fill(); if (stroke) { g.strokeStyle = stroke; g.lineWidth = 3; g.stroke(); } };
     g.textBaseline = "alphabetic";
     // atleta
     const name = ME.name || "";
     g.fillStyle = ORANGE; g.font = "700 34px Figtree"; g.letterSpacing = "6px"; g.fillText("ATLETA", X, y - 96); g.letterSpacing = "0px";
-    g.fillStyle = "#fff"; fit(name, "700 {} Outfit", 110, MAXW); g.fillText(name, X, y);
-    if (st > 0) { y += 76; g.fillStyle = "#fff"; g.font = "600 46px Figtree"; g.fillText(`🔥 Racha de ${st} ${st === 1 ? "clase" : "clases"} seguidas`, X, y, MAXW); }
+    g.fillStyle = "#fff"; fit(name, "700 {} Outfit", cmp ? 88 : 110, MAXW); g.fillText(name, X, y);
+    if (st > 0) { y += cmp ? 64 : 76; g.fillStyle = "#fff"; g.font = "600 46px Figtree"; g.fillText(`🔥 Racha de ${st} ${st === 1 ? "clase" : "clases"} seguidas`, X, y, MAXW); }
     // resultado
     if (hasRes) {
-      y += 50; const h = res.stars ? 230 : 180; box(X - 10, y, MAXW + 20, h, 32, "rgba(242,140,58,0.14)", "rgba(242,140,58,0.7)");
+      y += 50; const h = cmp ? (res.stars ? 190 : 150) : (res.stars ? 230 : 180); box(X - 10, y, MAXW + 20, h, 32, "rgba(242,140,58,0.14)", "rgba(242,140,58,0.7)");
       g.fillStyle = SOFT; g.font = "600 32px Figtree"; g.fillText("Mi resultado", X + 26, y + 58);
-      g.fillStyle = ORANGE; const sc = scoreText(res); fit(sc, "700 {} Outfit", 84, MAXW - 52); g.fillText(sc, X + 26, y + 146);
-      if (res.stars) { g.font = "500 46px Figtree"; g.fillText("★".repeat(res.stars) + "☆".repeat(5 - res.stars), X + 26, y + 204); }
+      g.fillStyle = ORANGE; const sc = scoreText(res); fit(sc, "700 {} Outfit", cmp ? 66 : 84, MAXW - 52); g.fillText(sc, X + 26, y + (cmp ? 124 : 146));
+      if (res.stars) { g.font = "500 46px Figtree"; g.fillText("★".repeat(res.stars) + "☆".repeat(5 - res.stars), X + 26, y + (cmp ? 172 : 204)); }
       y += h;
     }
     // datos del reloj, grandes
     if (tiles.length) {
-      y += 30; const cols = tiles.length === 1 ? 1 : 2, gap = 24, cw = (MAXW - gap * (cols - 1)) / cols, ch = 200;
+      y += cmp ? 24 : 30; const cols = cmp ? tiles.length : (tiles.length === 1 ? 1 : 2), gap = cmp ? 16 : 24, cw = (MAXW - gap * (cols - 1)) / cols, ch = cmp ? 150 : 200;
+      const SH = { hr_avg: "Pulso prom.", hr_max: "Pulso máx.", kcal: "Calorías", minutes: "Minutos" };
       tiles.forEach(([k, ic, l, u], i) => {
         const cx = X + (i % cols) * (cw + gap), cy = y + Math.floor(i / cols) * (ch + gap);
-        box(cx, cy, cw, ch, 30, "rgba(255,255,255,0.07)", "rgba(255,255,255,0.14)");
-        g.fillStyle = SOFT; g.font = "600 34px Figtree"; g.fillText(ic + " " + l, cx + 30, cy + 58, cw - 50);
-        g.fillStyle = "#fff"; g.font = "700 104px Outfit"; const v = String(ws[k]); g.fillText(v, cx + 30, cy + 168);
-        const vw = g.measureText(v).width; g.fillStyle = SOFT; g.font = "500 38px Figtree"; g.fillText(u, cx + 44 + vw, cy + 166);
+        box(cx, cy, cw, ch, cmp ? 24 : 30, "rgba(255,255,255,0.07)", "rgba(255,255,255,0.14)");
+        const v = String(ws[k]);
+        if (cmp) {
+          g.fillStyle = SOFT; fit(ic + " " + SH[k], "600 {} Figtree", 26, cw - 30); g.fillText(ic + " " + SH[k], cx + 16, cy + 42);
+          g.fillStyle = "#fff"; fit(v, "700 {} Outfit", 66, cw - 30); g.fillText(v, cx + 16, cy + 108);
+          g.fillStyle = SOFT; g.font = "500 26px Figtree"; g.fillText(u, cx + 16, cy + 138);
+        } else {
+          g.fillStyle = SOFT; g.font = "600 34px Figtree"; g.fillText(ic + " " + l, cx + 30, cy + 58, cw - 50);
+          g.fillStyle = "#fff"; g.font = "700 104px Outfit"; g.fillText(v, cx + 30, cy + 168);
+          const vw = g.measureText(v).width; g.fillStyle = SOFT; g.font = "500 38px Figtree"; g.fillText(u, cx + 44 + vw, cy + 166);
+        }
       });
       y += Math.ceil(tiles.length / cols) * (ch + gap) - gap;
     }
     // workout
     const all = (w && w.items || []).filter(i => i && i[0]);
     y += hasRes || tiles.length ? 34 : 64;
+    if (w && w.note) {
+      g.font = "500 34px Figtree"; const words = w.note.replace(/\s+/g, " ").trim().split(" "), lines = []; let ln = "";
+      for (const wd of words) { const t2 = ln ? ln + " " + wd : wd; if (g.measureText(t2).width > MAXW - 52 && ln) { lines.push(ln); ln = wd; } else ln = t2; }
+      if (ln) lines.push(ln); const ml = cmp ? 2 : 3; if (lines.length > ml) { lines.length = ml; lines[ml - 1] += "…"; }
+      const wh = 76 + lines.length * 46 + 10;
+      box(X - 10, y, MAXW + 20, wh, 32, "rgba(255,255,255,0.04)", "rgba(255,255,255,0.12)");
+      g.fillStyle = ORANGE; g.font = "700 30px Figtree"; g.letterSpacing = "5px"; g.fillText("CALENTAMIENTO", X + 26, y + 52); g.letterSpacing = "0px";
+      g.fillStyle = "#e9ede9"; g.font = "500 34px Figtree"; lines.forEach((l, i) => g.fillText(l, X + 26, y + 100 + i * 46));
+      y += wh + (cmp ? 18 : 24);
+    }
     const head = 128, lhMax = 66, room = FOOT - 40 - y - head - 30;
-    let n = Math.max(0, Math.min(all.length, Math.floor(room / 54)));
-    const more = all.length - n; if (more > 0 && n > 0) n = Math.max(0, Math.floor((room - 44) / 54));
-    const lh = n ? Math.max(54, Math.min(lhMax, Math.floor((room - (all.length - n > 0 ? 44 : 0)) / n))) : 0;
+    const mlh = cmp ? 50 : 54; let n = Math.max(0, Math.min(all.length, Math.floor(room / mlh)));
+    const more = all.length - n; if (more > 0 && n > 0) n = Math.max(0, Math.floor((room - 44) / mlh));
+    const lh = n ? Math.max(mlh, Math.min(lhMax, Math.floor((room - (all.length - n > 0 ? 44 : 0)) / n))) : 0;
     const bh = head + n * lh + (all.length - n > 0 ? 44 : 0) + 30;
     box(X - 10, y, MAXW + 20, bh, 32, "rgba(255,255,255,0.05)");
     g.fillStyle = ORANGE; g.font = "700 30px Figtree"; g.letterSpacing = "5px"; g.fillText("WORKOUT", X + 26, y + 52); g.letterSpacing = "0px";
@@ -253,7 +276,7 @@
       g.fillStyle = "#e9ede9"; fit(a, "500 {} Figtree", 38, MAXW - 80 - bw); g.fillText(a, X + 26, iy - 8);
     }
     if (all.length - n > 0) { iy += 44; g.fillStyle = SOFT; g.font = "500 32px Figtree"; g.fillText(`+ ${all.length - n} más`, X + 26, iy - 8); }
-    return y + bh;
+    return { end: y + bh, cut: n < all.length };
     }
   }
   async function openShare(d) {
@@ -345,8 +368,7 @@
       <p class="eyebrow m0">Quién viene</p>${whoHTML(r.list)}
       ${bookBtn(tm)}</div>
     <div class="card"><div class="row between"><div><p class="eyebrow">${wd === t ? "Entrenamiento de hoy" : "Entrenamiento · " + R.fmtD(wd)}</p><h2>${esc(w && w.title || "Pronto se publica el entrenamiento")}</h2></div></div>
-      ${w ? `<p class="meta m0">${WT[w.type] || ""}${w.type === "time" && w.cap ? " · time cap " + w.cap + " min" : ""}</p>${w.note ? `<p class="sub">${esc(w.note)}</p>` : ""}
-      <ul class="plain wod">${(w.items || []).map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join("")}</ul>` : ""}</div>
+      ${w ? `<p class="meta m0">${WT[w.type] || ""}${w.type === "time" && w.cap ? " · time cap " + w.cap + " min" : ""}</p>${wodBody(w)}` : ""}</div>
     ${showRes ? `<div class="card"><h2>${mine ? "Tu resultado de hoy" : "Registra lo que hiciste"}</h2>
       ${mine ? `<span class="big">${esc(scoreText(mine))}</span><p class="sub">Tu calificación: ${stars(mine.stars)} · +5 puntos</p><button class="btn ghost" data-act="resDel" data-d="${t}">Corregir resultado</button>`
       : `<form id="resForm" class="grid2" data-type="${esc(wt.type)}">${resFields(wt.type, wt.cap)}
@@ -551,7 +573,7 @@
       return `<li><details><summary><div class="date"><span>${R.DOW[dt.getDay()]}</span><b>${dt.getDate()}</b><span>${R.MON[dt.getMonth()]}</span></div>
         <div class="grow"><div class="name">${esc(w.title || R.clsName(d))}</div><div class="meta">${R.clsName(d)}${did(d) ? ' · <span class="pill ok">✓ Lo hiciste</span>' : ""}</div>
         ${r && r.type !== "none" ? `<div class="meta">Tu resultado: <b>${esc(scoreText(r))}</b>${r.stars ? " · " + stars(r.stars) : ""}</div>` : ""}</div></summary>
-        <div class="histbody">${w.note ? `<p class="sub">${esc(w.note)}</p>` : ""}<ul class="plain wod">${(w.items || []).map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join("")}</ul>
+        <div class="histbody">${wodBody(w)}
         ${ws ? wsTiles(ws) : ""}${did(d) ? `<button class="btn insta sm" data-act="share" data-d="${d}">📸 Compartir en Instagram</button>` : ""}</div></details></li>`; }).join("") || `<li class="empty">${ui.hAll ? "Aún no hay workouts publicados." : "Aquí aparecen los workouts a los que vengas."}</li>`}</ul></div>`;
   };
 
@@ -594,7 +616,7 @@
       <label>Formato<input id="wT" value="${esc(w.title)}" maxlength="60" placeholder="ej. AMRAP 20 min"></label>
       <label>Tipo de resultado<select id="wTy">${Object.entries(WT).map(([k, v]) => `<option value="${k}" ${w.type === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
       <label>Time cap en minutos (solo “por tiempo”)<input id="wCp" type="number" inputmode="numeric" min="0" max="90" value="${w.cap || ""}"></label>
-      <label>Nota / calentamiento<textarea id="wN" rows="2" maxlength="300">${esc(w.note)}</textarea></label>
+      <label>Calentamiento (los miembros lo ven aparte del workout)<textarea id="wN" rows="2" maxlength="300" placeholder="ej. 3 rondas: 10 abdominales, 20 jumping jacks">${esc(w.note)}</textarea></label>
       <label>Ejercicios (uno por línea: ejercicio, reps)<textarea id="wI" rows="5" placeholder="Sentadillas, 15&#10;Lagartijas, 10">${esc((w.items || []).map(i => i.filter(Boolean).join(", ")).join("\n"))}</textarea></label>
       <label>Visible para los miembros desde (hora del ${R.fmtD(d)})<input id="wVis" type="time" value="${w.visible_at ? wodHM(w) : WOD_HM}"></label>
       <button class="btn" type="submit">Guardar entrenamiento</button><p class="sub m0">${w.class_date ? wodStatus(w) : "Puedes guardarlo antes: los miembros lo ven en “Hoy” a partir de la hora indicada. Deja la hora vacía para mostrarlo de inmediato."}</p></form></div>`;
