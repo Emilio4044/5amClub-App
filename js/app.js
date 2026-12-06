@@ -164,7 +164,7 @@
   const WS = [["hr_avg", "❤️", "Pulso promedio", "lpm"], ["hr_max", "💓", "Pulso máximo", "lpm"], ["kcal", "🔥", "Calorías", "kcal"], ["minutes", "⏱️", "Minutos", "min"]];
   const wsTiles = ws => `<div class="wsgrid">${WS.filter(([k]) => ws[k] != null).map(([k, ic, l, u]) => `<div class="wstile"><span class="meta">${ic} ${l}</span><span><b>${ws[k]}</b> <span class="meta">${u}</span></span></div>`).join("")}</div>`;
   const watchCard = d => {
-    if (D.watch === null) return "";
+    if (D.watch === null) return `<div class="card"><h2>📸 Comparte tu workout</h2><p class="sub m0">Crea una imagen con tu resultado y el workout para tu historia de Instagram.</p><button class="btn insta" data-act="share" data-d="${d}">📸 Compartir en Instagram</button></div>`;
     const ws = watchOf(d), edit = !ws || ui.wsEdit === d;
     return `<div class="card" id="wsCard"><div class="row between"><h2>⌚ Datos de tu reloj</h2>${ws && !edit ? `<button class="btn ghost sm" data-act="wsEdit" data-d="${d}">Editar</button>` : ""}</div>
       ${edit ? `<p class="sub m0">Al terminar, copia lo que marca tu reloj. Solo tú lo ves.</p><form id="wsForm" class="grid2" data-d="${d}">
@@ -377,7 +377,8 @@
         <button class="btn full" type="submit">Guardar resultado · +5 pts</button></form>`}</div>
       <div class="card"><div class="row between"><h2>Mejores marcas de hoy</h2><span class="meta">${best.length}</span></div>
       <ul class="plain">${best.map((x, i) => `<li><span class="rank-n">${i + 1}</span>${av(x.user_id)}<span class="grow name">${esc(nameOf(x.user_id))}</span><span class="pts">${esc(scoreText(x))}</span></li>`).join("") || '<li class="empty">Aún nadie registra.</li>'}</ul></div>` : ""}
-    ${R.isClass(t) && afterStart ? watchCard(t) : ""}
+    ${R.isClass(t) && afterStart ? watchCard(t) : (() => { const ld = D.wods.map(x => x.class_date).filter(x => x < t && x >= R.add(t, -4) && (myCheckins().includes(x) || D.mine.some(b => b.class_date === x && b.status === "booked" && b.checked_in !== false))).sort().pop();
+      return ld ? `<div class="card"><h2>📸 Comparte tu último workout</h2><p class="sub m0">${R.fmtD(ld)} · ${esc((wodOf(ld) || {}).title || R.clsName(ld))}. Crea la imagen para tu historia de Instagram.</p><button class="btn insta" data-act="share" data-d="${ld}">📸 Compartir en Instagram</button></div>` : ""; })()}
     <div class="card"><p class="eyebrow">Tu racha</p>
       <div class="kpis"><div class="kpi"><p class="eyebrow">Seguidas</p><span class="big">${st.n} 🔥</span><span class="meta">clases sin faltar</span></div><div class="kpi"><p class="eyebrow">Esta semana</p><span class="big">${wk}</span><span class="meta">clases</span></div></div>
       <p class="sub m0">${st.next ? "Tu próxima clase vale <b>+" + (10 + st.next) + " puntos</b> (+" + st.next + " por racha)." + (st.nextAt ? " Desde la " + st.nextAt + "ª seguida: +" + st.nextBonus + " extra." : " ¡Racha al máximo!") : "Desde tu " + st.nextAt + "ª clase seguida ganas +" + st.nextBonus + " puntos extra por clase."} Si faltas, empieza de cero.</p></div>
@@ -564,7 +565,8 @@
 
   M.historial = () => {
     const t = T(), came = new Set(myCheckins()), res = new Map((D.myRes || []).map(r => [r.class_date, r]));
-    const did = d => came.has(d) || res.has(d) || !!watchOf(d);
+    const booked = new Set(D.mine.filter(b => b.status === "booked" && b.checked_in !== false).map(b => b.class_date));
+    const did = d => came.has(d) || booked.has(d) || res.has(d) || !!watchOf(d);
     const all = D.wods.filter(w => w.class_date <= t && (w.title || (w.items || []).length)).map(w => w.class_date).sort().reverse();
     const days = (ui.hAll ? all : all.filter(did)).slice(0, 80), n = all.filter(did).length;
     return `<div><h1>Mis workouts</h1><p class="sub">${n ? `Has hecho ${plural(n, "workout", "workouts")} con el club. ` : ""}Toca uno para ver los ejercicios.</p></div>
