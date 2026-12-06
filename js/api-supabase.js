@@ -57,6 +57,9 @@ window.makeSupabaseApi = function (C) {
     async saveWod(w) { ok(await sb.from("wods").upsert({ ...w, updated_at: new Date().toISOString() })); },
     async results(from, to) { return ok(await sb.from("results").select("*").gte("class_date", from).lte("class_date", to).limit(5000)); },
     async saveResult(r) { ok(await sb.from("results").upsert({ ...r, user_id: uid }, { onConflict: "class_date,user_id" })); },
+    async myResults(from, to) { return ok(await sb.from("results").select("*").eq("user_id", uid).gte("class_date", from).lte("class_date", to)); },
+    async watchStats(from, to) { return ok(await sb.from("watch_stats").select("*").eq("user_id", uid).gte("class_date", from).lte("class_date", to)); },
+    async saveWatch(w) { ok(await sb.from("watch_stats").upsert({ ...w, user_id: uid, updated_at: new Date().toISOString() }, { onConflict: "class_date,user_id" })); },
     async deleteResult(d) { ok(await sb.from("results").delete().eq("class_date", d).eq("user_id", uid)); },
 
     // ---------- Comunidad ----------

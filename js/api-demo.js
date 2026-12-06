@@ -45,7 +45,14 @@ window.makeDemoApi = function () {
     const fi = bookings.findIndex(b => b.class_date === nx && b.user_id === "m1"); if (fi >= 0) bookings.splice(fi, 1);
 
     const wods = [{ class_date: nx, title: "AMRAP 20 min", type: "amrap", cap: null, note: "Calentamiento: 5 min de movilidad y trote suave.", items: [["Sentadillas", "15"], ["Lagartijas", "10"], ["Mountain climbers", "20"], ["Burpees", "5"]] }];
+    // Historial de ejemplo: entrenamientos de las últimas semanas
+    const PAST = [["AMRAP 20 min", "amrap", [["Sentadillas", "15"], ["Lagartijas", "10"], ["Mountain climbers", "20"], ["Burpees", "5"]]],
+      ["EMOM 20 min", "emom", [["Fondos en banco", "12"], ["Burpees", "8-10"], ["Sentadillas con salto", "12-15"], ["Mountain climbers", "30"], ["Plancha", "40 s"]]],
+      ["Partner WOD: 100-80-60", "time", [["Remo con liga", "100"], ["Wall balls", "80"], ["Abdominales", "60"]]],
+      ["Pilates y estiramiento", "none", [["Movilidad de cadera", "10 min"], ["Pilates core", "25 min"], ["Estiramiento", "15 min"]]]];
+    R.classDays(R.add(T, -30), R.add(T, -1)).forEach((d, i) => { const k = R.isYoga(d) ? PAST[3] : PAST[i % 3]; wods.push({ class_date: d, title: k[0], type: k[1], cap: k[1] === "time" ? 25 : null, note: "", items: k[2] }); });
     const lastCls = R.classDays(R.add(T, -7), R.add(T, -1)).pop() || T;
+    { const lw = wods.find(w => w.class_date === lastCls); if (lw) Object.assign(lw, { title: PAST[0][0], type: "amrap", cap: null, items: PAST[0][2] }); }
     const results = [
       { id: 1, class_date: lastCls, user_id: "m5", type: "amrap", data: { rounds: 7, reps: 8 }, stars: 5, shared: true, created_at: ts(600) },
       { id: 2, class_date: lastCls, user_id: "m2", type: "amrap", data: { rounds: 7, reps: 2 }, stars: 4, shared: true, created_at: ts(610) },
@@ -139,6 +146,9 @@ window.makeDemoApi = function () {
     async saveWod(w) { const L = D().wods, i = L.findIndex(x => x.class_date === w.class_date); if (i >= 0) L[i] = w; else L.push(w); save(); },
     async results(from, to) { return clone(D().results.filter(r => r.class_date >= from && r.class_date <= to)); },
     async saveResult(r) { const L = D().results, i = L.findIndex(x => x.class_date === r.class_date && x.user_id === meId()); const row = { id: nid(), ...r, user_id: meId(), created_at: new Date().toISOString() }; if (i >= 0) L[i] = row; else L.push(row); save(); },
+    async myResults(from, to) { return clone(D().results.filter(r => r.user_id === meId() && r.class_date >= from && r.class_date <= to)); },
+    async watchStats(from, to) { return clone((D().watch || []).filter(w => w.user_id === meId() && w.class_date >= from && w.class_date <= to)); },
+    async saveWatch(w) { const L = D().watch || (D().watch = []), i = L.findIndex(x => x.class_date === w.class_date && x.user_id === meId()); const row = { ...w, user_id: meId() }; if (i >= 0) L[i] = row; else L.push(row); save(); },
     async deleteResult(d) { D().results = D().results.filter(x => !(x.class_date === d && x.user_id === meId())); save(); },
 
     async posts() { return clone(D().posts.slice().sort((a, b) => b.created_at.localeCompare(a.created_at))); },

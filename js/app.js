@@ -58,13 +58,14 @@
     const coach = isCoach();
     const q = await Promise.all([
       api.profiles(), api.memberships(), api.bookings(R.add(t, -120), to), api.bookings(R.add(t, -400), t, true),
-      api.wods(R.add(t, -7), to), api.results(from, R.add(t, 1)), api.posts(), api.questions(), api.messages(),
+      api.wods(R.add(t, -400), to), api.results(from, R.add(t, 1)), api.posts(), api.questions(), api.messages(),
       api.events(), api.settings(), api.clubBirthdays(), api.measurements(), api.myBirthday(),
       coach ? api.allBirthdays() : Promise.resolve([]),
-      api.emergencyContacts().catch(e => { console.warn(e); return null; })
+      api.emergencyContacts().catch(e => { console.warn(e); return null; }),
+      api.myResults(R.add(t, -400), t), api.watchStats(R.add(t, -400), t).catch(e => { console.warn(e); return null; })
     ]);
-    const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency] = q;
-    D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency };
+    const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch] = q;
+    D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch };
     const me = profiles.find(p => p.id === ME.id); if (me) ME = me;
   }
 
@@ -155,6 +156,94 @@
   };
   const stars = n => `<span class="stars">${"★".repeat(n || 0)}${"☆".repeat(5 - (n || 0))}</span>`;
 
+  // ---------- Datos del reloj ----------
+  const watchOf = d => (D.watch || []).find(w => w.class_date === d) || null;
+  const WS = [["hr_avg", "❤️", "Pulso promedio", "lpm"], ["hr_max", "💓", "Pulso máximo", "lpm"], ["kcal", "🔥", "Calorías", "kcal"], ["minutes", "⏱️", "Minutos", "min"]];
+  const wsTiles = ws => `<div class="wsgrid">${WS.filter(([k]) => ws[k] != null).map(([k, ic, l, u]) => `<div class="wstile"><span class="meta">${ic} ${l}</span><span><b>${ws[k]}</b> <span class="meta">${u}</span></span></div>`).join("")}</div>`;
+  const watchCard = d => {
+    if (D.watch === null) return "";
+    const ws = watchOf(d), edit = !ws || ui.wsEdit === d;
+    return `<div class="card" id="wsCard"><div class="row between"><h2>⌚ Datos de tu reloj</h2>${ws && !edit ? `<button class="btn ghost sm" data-act="wsEdit" data-d="${d}">Editar</button>` : ""}</div>
+      ${edit ? `<p class="sub m0">Al terminar, copia lo que marca tu reloj. Solo tú lo ves.</p><form id="wsForm" class="grid2" data-d="${d}">
+        <label>Pulso promedio<input id="wsA" type="number" inputmode="numeric" min="30" max="250" placeholder="lpm" value="${ws && ws.hr_avg != null ? ws.hr_avg : ""}"></label>
+        <label>Pulso máximo<input id="wsM" type="number" inputmode="numeric" min="30" max="250" placeholder="lpm" value="${ws && ws.hr_max != null ? ws.hr_max : ""}"></label>
+        <label>Calorías<input id="wsK" type="number" inputmode="numeric" min="0" max="5000" placeholder="kcal" value="${ws && ws.kcal != null ? ws.kcal : ""}"></label>
+        <label>Minutos<input id="wsT" type="number" inputmode="numeric" min="0" max="600" placeholder="min" value="${ws && ws.minutes != null ? ws.minutes : ""}"></label>
+        <button class="btn full" type="submit">Guardar datos</button></form>` : wsTiles(ws)}
+      <button class="btn insta" data-act="share" data-d="${d}">📸 Compartir en Instagram</button></div>`;
+  };
+
+  // ---------- Imagen para Instagram (historia 1080 × 1920) ----------
+  let shareBg = null;
+  const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+  async function makeShareImage(d) {
+    const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const g = cv.getContext("2d"), ORANGE = "#f28c3a", GREEN = "#10211b", SOFT = "#c8d0c8";
+    try { await Promise.all(["700 80px Outfit", "600 40px Figtree", "500 36px Figtree", "800 40px Figtree"].map(f => document.fonts.load(f))); } catch (e) { }
+    if (!shareBg) shareBg = await loadImg("icons/share-bg.jpg").catch(() => null);
+    g.fillStyle = GREEN; g.fillRect(0, 0, W, H);
+    if (shareBg) g.drawImage(shareBg, 0, 0, W, W);
+    const gr = g.createLinearGradient(0, 600, 0, 960); gr.addColorStop(0, "rgba(16,33,27,0)"); gr.addColorStop(1, GREEN);
+    g.fillStyle = gr; g.fillRect(0, 600, W, 480);
+    const w = wodOf(d), res = (D.myRes || []).find(r => r.class_date === d), ws = watchOf(d), X = 80, MAXW = W - 160;
+    const fit = (txt, font, size, max) => { let s = size; do { g.font = font.replace("{}", s + "px"); s -= 2; } while (g.measureText(txt).width > max && s > 24); };
+    let y = 960;
+    g.textBaseline = "alphabetic";
+    const dt = R.parse(d), DOWL = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
+    g.fillStyle = ORANGE; g.font = "700 38px Figtree"; g.letterSpacing = "4px";
+    g.fillText(`${DOWL[dt.getDay()]} ${dt.getDate()} ${R.MON[dt.getMonth()].toUpperCase()} · ${R.clsName(d).toUpperCase()}`, X, y); g.letterSpacing = "0px";
+    y += 96;
+    const title = (w && w.title) || R.clsName(d);
+    g.fillStyle = "#fff"; fit(title, "700 {} Outfit", 92, MAXW); g.fillText(title, X, y);
+    if (res && res.type !== "none") {
+      y += 88; g.fillStyle = ORANGE; const sc = scoreText(res); fit(sc, "700 {} Outfit", 64, MAXW); g.fillText(sc, X, y);
+      if (res.stars) { y += 60; g.fillStyle = ORANGE; g.font = "500 44px Figtree"; g.fillText("★".repeat(res.stars) + "☆".repeat(5 - res.stars), X, y); }
+    }
+    if (d === T()) { const st = streakOf(ME.id).n; if (st > 0) { y += 70; g.fillStyle = "#fff"; g.font = "700 48px Outfit"; g.fillText(`🔥 Racha de ${st} ${st === 1 ? "clase" : "clases"}`, X, y); } }
+    y += 46;
+    const tiles = ws ? WS.filter(([k]) => ws[k] != null) : [];
+    if (tiles.length) {
+      const cw = (MAXW - 32) / 2, ch = 170;
+      tiles.forEach(([k, ic, l, u], i) => {
+        const cx = X + (i % 2) * (cw + 32), cy = y + Math.floor(i / 2) * (ch + 26);
+        g.fillStyle = "rgba(255,255,255,0.07)"; g.strokeStyle = "rgba(242,140,58,0.55)"; g.lineWidth = 3;
+        g.beginPath(); g.roundRect(cx, cy, cw, ch, 28); g.fill(); g.stroke();
+        g.fillStyle = SOFT; g.font = "600 34px Figtree"; g.fillText(ic + " " + l, cx + 32, cy + 56);
+        g.fillStyle = "#fff"; g.font = "700 84px Outfit"; g.fillText(String(ws[k]), cx + 32, cy + 140);
+        const vw = g.measureText(String(ws[k])).width; g.fillStyle = SOFT; g.font = "500 36px Figtree"; g.fillText(u, cx + 44 + vw, cy + 138);
+      });
+      y += Math.ceil(tiles.length / 2) * (170 + 26);
+    } else if (w && (w.items || []).length) {
+      g.font = "500 42px Figtree";
+      for (const [a, b] of w.items.slice(0, 7)) { if (y > H - 300) break; y += 66; g.fillStyle = "#fff"; g.fillText(a, X, y); g.fillStyle = ORANGE; const bw = g.measureText(b || "").width; g.fillText(b || "", W - X - bw, y); }
+      y += 40;
+    }
+    // pie
+    g.fillStyle = "rgba(242,140,58,0.8)"; g.fillRect(X, H - 186, 120, 6);
+    g.fillStyle = "#fff"; g.font = "700 56px Outfit"; g.fillText(C.CLUB, X, H - 120);
+    g.fillStyle = SOFT; g.font = "500 36px Figtree"; g.fillText("Mientras otros duermen, tú empiezas el día para ti.", X, H - 66, MAXW);
+    return new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.92));
+  }
+  async function openShare(d) {
+    let blob; try { blob = await makeShareImage(d); } catch (e) { return toast("No se pudo crear la imagen", true); }
+    const file = new File([blob], `5amclub-${d}.jpg`, { type: "image/jpeg" }), url = URL.createObjectURL(blob);
+    const canFiles = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+    const ov = document.createElement("div"); ov.className = "shareov";
+    ov.innerHTML = `<div class="sharebox"><img src="${url}" alt="Imagen para Instagram"><div class="col">
+      ${canFiles ? `<button class="btn insta" data-sh="share">📸 Compartir en Instagram</button>` : ""}
+      <a class="btn ${canFiles ? "ghost" : ""}" href="${url}" download="5amclub-${d}.jpg">Guardar imagen</a>
+      <button class="btn ghost" data-sh="close">Cerrar</button>
+      <p class="meta m0">${canFiles ? "Toca Compartir y elige <b>Instagram → Historia</b>. Se publica con tu propia cuenta." : "Guarda la imagen y súbela a tu historia de Instagram."} Etiquétanos con #5amClubCañadas</p></div></div>`;
+    const close = () => { ov.remove(); URL.revokeObjectURL(url); };
+    ov.addEventListener("click", async e => {
+      const b = e.target.closest("[data-sh]"); if (!b) { if (e.target === ov) close(); return; }
+      e.stopPropagation();
+      if (b.dataset.sh === "close") return close();
+      try { await navigator.share({ files: [file], text: "#5amClubCañadas" }); close(); } catch (err) { if (err && err.name !== "AbortError") toast("No se pudo compartir. Guarda la imagen y súbela tú.", true); }
+    });
+    document.body.appendChild(ov);
+  }
+
   // ---------- Bloques compartidos ----------
   const ICON = {
     hoy: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="4"/><path d="M12 3v3M4.2 6.2l2 2M19.8 6.2l-2 2M3 17h18M6 21h12"/></svg>',
@@ -234,6 +323,7 @@
         <button class="btn full" type="submit">Guardar resultado · +5 pts</button></form>`}</div>
       <div class="card"><div class="row between"><h2>Mejores marcas de hoy</h2><span class="meta">${best.length}</span></div>
       <ul class="plain">${best.map((x, i) => `<li><span class="rank-n">${i + 1}</span>${av(x.user_id)}<span class="grow name">${esc(nameOf(x.user_id))}</span><span class="pts">${esc(scoreText(x))}</span></li>`).join("") || '<li class="empty">Aún nadie registra.</li>'}</ul></div>` : ""}
+    ${R.isClass(t) && afterStart ? watchCard(t) : ""}
     <div class="card"><p class="eyebrow">Tu racha</p>
       <div class="kpis"><div class="kpi"><p class="eyebrow">Seguidas</p><span class="big">${st.n} 🔥</span><span class="meta">clases sin faltar</span></div><div class="kpi"><p class="eyebrow">Esta semana</p><span class="big">${wk}</span><span class="meta">clases</span></div></div>
       <p class="sub m0">${st.next ? "Tu próxima clase vale <b>+" + (10 + st.next) + " puntos</b> (+" + st.next + " por racha)." + (st.nextAt ? " Desde la " + st.nextAt + "ª seguida: +" + st.nextBonus + " extra." : " ¡Racha al máximo!") : "Desde tu " + st.nextAt + "ª clase seguida ganas +" + st.nextBonus + " puntos extra por clase."} Si faltas, empieza de cero.</p></div>
@@ -415,8 +505,23 @@
     <button class="btn ghost" data-act="logout">Cerrar sesión</button>
     ${themeBox()}`;
   };
-  M.perfil = () => `<div class="seg"><button data-act="pf" data-v="perfil" aria-pressed="${ui.pf !== "progreso"}">Mi perfil</button><button data-act="pf" data-v="progreso" aria-pressed="${ui.pf === "progreso"}">Mi progreso</button></div>
-    ${ui.pf === "progreso" ? M.progreso() : M.perfilMain()}`;
+  M.perfil = () => `<div class="seg"><button data-act="pf" data-v="perfil" aria-pressed="${ui.pf !== "progreso" && ui.pf !== "historial"}">Mi perfil</button><button data-act="pf" data-v="historial" aria-pressed="${ui.pf === "historial"}">Mis workouts</button><button data-act="pf" data-v="progreso" aria-pressed="${ui.pf === "progreso"}">Mi progreso</button></div>
+    ${ui.pf === "progreso" ? M.progreso() : ui.pf === "historial" ? M.historial() : M.perfilMain()}`;
+
+  M.historial = () => {
+    const t = T(), came = new Set(myCheckins()), res = new Map((D.myRes || []).map(r => [r.class_date, r]));
+    const did = d => came.has(d) || res.has(d) || !!watchOf(d);
+    const all = D.wods.filter(w => w.class_date <= t && (w.title || (w.items || []).length)).map(w => w.class_date).sort().reverse();
+    const days = (ui.hAll ? all : all.filter(did)).slice(0, 80), n = all.filter(did).length;
+    return `<div><h1>Mis workouts</h1><p class="sub">${n ? `Has hecho ${plural(n, "workout", "workouts")} con el club. ` : ""}Toca uno para ver los ejercicios.</p></div>
+    <div class="seg"><button data-act="hAll" data-v="0" aria-pressed="${!ui.hAll}">Los que hice</button><button data-act="hAll" data-v="1" aria-pressed="${!!ui.hAll}">Todos los del club</button></div>
+    <div class="card g0"><ul class="plain hist">${days.map(d => { const w = wodOf(d), r = res.get(d), ws = watchOf(d), dt = R.parse(d);
+      return `<li><details><summary><div class="date"><span>${R.DOW[dt.getDay()]}</span><b>${dt.getDate()}</b><span>${R.MON[dt.getMonth()]}</span></div>
+        <div class="grow"><div class="name">${esc(w.title || R.clsName(d))}</div><div class="meta">${R.clsName(d)}${did(d) ? ' · <span class="pill ok">✓ Lo hiciste</span>' : ""}</div>
+        ${r && r.type !== "none" ? `<div class="meta">Tu resultado: <b>${esc(scoreText(r))}</b>${r.stars ? " · " + stars(r.stars) : ""}</div>` : ""}</div></summary>
+        <div class="histbody">${w.note ? `<p class="sub">${esc(w.note)}</p>` : ""}<ul class="plain wod">${(w.items || []).map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join("")}</ul>
+        ${ws ? wsTiles(ws) : ""}${did(d) ? `<button class="btn insta sm" data-act="share" data-d="${d}">📸 Compartir en Instagram</button>` : ""}</div></details></li>`; }).join("") || `<li class="empty">${ui.hAll ? "Aún no hay workouts publicados." : "Aquí aparecen los workouts a los que vengas."}</li>`}</ul></div>`;
+  };
 
   // ----- Instalar la app -----
   let installEvt = null;
@@ -681,6 +786,9 @@
       case "pf": ui.pf = v; return render();
       case "bm": ui.bm = v; return render();
       case "cday": ui.cday = v; return render();
+      case "hAll": ui.hAll = v === "1"; return render();
+      case "wsEdit": ui.wsEdit = d; return render();
+      case "share": return openShare(d);
       case "theme": try { localStorage.setItem("5am-theme", v); } catch (e) { } applyTheme(v); return render();
       case "chat": ui.chat = id || null; return render();
       case "msgTo": ui.atab = "comunidad"; ui.acom = "mensajes"; ui.chat = id; return render();
@@ -764,6 +872,12 @@
       case "regForm": return act(async () => { await api.updateProfile({ name: val("rgN"), phone: val("rgT"), goal: val("rgG"), level: val("rgL") }); ME = await api.profile(); }, "Solicitud enviada");
       case "meForm": return act(() => api.updateProfile({ name: val("meN"), phone: val("meT"), level: val("meL"), hide_rank: val("meH") === "1" }), "Datos guardados");
       case "bdayForm": return act(() => api.saveBirthday(val("bdY"), val("bdV") === "1"), "Cumpleaños guardado");
+      case "wsForm": {
+        const row = { class_date: f.dataset.d, hr_avg: num("wsA"), hr_max: num("wsM"), kcal: num("wsK"), minutes: num("wsT") };
+        if ([row.hr_avg, row.hr_max, row.kcal, row.minutes].every(x => x == null)) return toast("Escribe al menos un dato");
+        ui.wsEdit = null;
+        return act(() => api.saveWatch(row), "Datos del reloj guardados");
+      }
       case "resForm": {
         const type = f.dataset.type; let data;
         if (type === "time") { const done = val("fDone") === "1"; data = done ? { done: true, time: (num("fMin") || 0) * 60 + (num("fSec") || 0) } : { done: false, missR: num("fMR") || 0, missP: num("fMP") || 0 }; }
