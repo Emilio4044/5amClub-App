@@ -11,6 +11,19 @@
     const d = { tab: "hoy", atab: "clase", side: "member", rk: "semana", com: "feed", acom: "mensajes", pf: "perfil", bm: "w", chat: null, cday: null, payOpen: null, login: { step: "login", email: "" } };
     try { return Object.assign(d, JSON.parse(localStorage.getItem("5am-ui") || "{}"), { payOpen: null, pwOpen: null, login: d.login }); } catch (e) { return d; }
   }
+  // ---------- Tema (claro / oscuro / automático), guardado en este dispositivo ----------
+  const getTheme = () => { try { return localStorage.getItem("5am-theme") || "auto"; } catch (e) { return "auto"; } };
+  function applyTheme(t) {
+    const r = document.documentElement;
+    if (t === "light" || t === "dark") r.setAttribute("data-theme", t); else r.removeAttribute("data-theme");
+    document.querySelectorAll('meta[name="theme-color"]').forEach(m => {
+      if (!m.dataset.orig) m.dataset.orig = m.content;
+      m.content = t === "light" ? "#ffffff" : t === "dark" ? "#141311" : m.dataset.orig;
+    });
+  }
+  applyTheme(getTheme());
+  const themeBox = () => `<div class="themebox"><p class="eyebrow m0">Colores de la app</p><div class="seg">${[["light", "☀️ Claro"], ["dark", "🌙 Oscuro"], ["auto", "Automático"]].map(([k, l]) => `<button data-act="theme" data-v="${k}" aria-pressed="${getTheme() === k}">${l}</button>`).join("")}</div>
+      <p class="meta m0">Automático usa el modo de tu celular. Se guarda en este celular.</p></div>`;
   const saveUI = () => { try { const { login, payOpen, ...rest } = ui; localStorage.setItem("5am-ui", JSON.stringify(rest)); } catch (e) { } };
 
   // ---------- Utilidades ----------
@@ -399,7 +412,8 @@
       <label>Repítela<input id="pwNew2" type="password" autocomplete="new-password" minlength="6" required></label>
       <button class="btn ghost" type="submit">Cambiar contraseña</button></form></div>
     ${installCard()}
-    <button class="btn ghost" data-act="logout">Cerrar sesión</button>`;
+    <button class="btn ghost" data-act="logout">Cerrar sesión</button>
+    ${themeBox()}`;
   };
   M.perfil = () => `<div class="seg"><button data-act="pf" data-v="perfil" aria-pressed="${ui.pf !== "progreso"}">Mi perfil</button><button data-act="pf" data-v="progreso" aria-pressed="${ui.pf === "progreso"}">Mi progreso</button></div>
     ${ui.pf === "progreso" ? M.progreso() : M.perfilMain()}`;
@@ -516,7 +530,8 @@
     <div class="card g0"><h2>Último mes</h2><p class="sub mb6">${plural(days.length, "clase", "clases")} · ${tot} reservas</p>${days.map(d => { const r = bk(d), came = r.rows.filter(b => b.checked_in === true).length, dt = R.parse(d);
       return `<div class="day"><div class="date"><span>${R.DOW[dt.getDay()]}</span><b>${dt.getDate()}</b><span>${R.MON[dt.getMonth()]}</span></div><div class="grow"><div class="name">${R.clsName(d)}</div><div class="meta">${r.list.length}/${R.CUPO} reservaron · ${came} llegaron</div><div class="bar mt6"><i style="width:${Math.min(100, r.list.length / R.CUPO * 100)}%"></i></div></div></div>`; }).join("") || '<p class="empty">Aún no hay clases pasadas.</p>'}</div>
     <div class="card"><h2>Meta del club</h2><form id="goalForm" class="row"><input id="goalIn" type="number" min="1" step="5" value="${goal}" aria-label="Asistencias por mes"><button class="btn sm" type="submit">Guardar</button></form><p class="sub m0">Asistencias por mes entre todos. Los miembros ven la barra en “Hoy”.</p></div>
-    <button class="btn ghost" data-act="logout">Cerrar sesión</button>`;
+    <button class="btn ghost" data-act="logout">Cerrar sesión</button>
+    ${themeBox()}`;
   };
 
   A.comunidad = () => {
@@ -666,6 +681,7 @@
       case "pf": ui.pf = v; return render();
       case "bm": ui.bm = v; return render();
       case "cday": ui.cday = v; return render();
+      case "theme": try { localStorage.setItem("5am-theme", v); } catch (e) { } applyTheme(v); return render();
       case "chat": ui.chat = id || null; return render();
       case "msgTo": ui.atab = "comunidad"; ui.acom = "mensajes"; ui.chat = id; return render();
       case "payOpen": ui.payOpen = ui.payOpen === id ? null : id; return render();
