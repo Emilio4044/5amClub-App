@@ -132,6 +132,7 @@ create table if not exists public.wods (
   cap int,
   note text,
   items jsonb not null default '[]',
+  visible_at timestamptz,               -- los miembros lo ven a partir de esta hora (null = siempre)
   updated_at timestamptz not null default now()
 );
 
@@ -321,7 +322,7 @@ create policy bk_read on public.bookings for select using (public.is_member());
 create policy bk_coach on public.bookings for all using (public.is_coach()) with check (public.is_coach());
 
 -- Entrenamiento del día
-create policy wod_read on public.wods for select using (public.is_member());
+create policy wod_read on public.wods for select using (public.is_coach() or (public.is_member() and (visible_at is null or visible_at <= now())));
 create policy wod_coach on public.wods for all using (public.is_coach()) with check (public.is_coach());
 
 -- Resultados

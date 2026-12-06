@@ -135,7 +135,7 @@ window.makeDemoApi = function () {
       save();
     },
     async checkin(d, userId, val) { const b = D().bookings.find(x => x.class_date === d && x.user_id === userId); if (b) b.checked_in = val; save(); },
-    async wods(from, to) { return clone(D().wods.filter(w => w.class_date >= from && w.class_date <= to)); },
+    async wods(from, to) { const me = D().profiles.find(p => p.id === D().me), now = new Date().toISOString(); return clone(D().wods.filter(w => w.class_date >= from && w.class_date <= to && (me && me.role === "coach" || !w.visible_at || new Date(w.visible_at).toISOString() <= now))); },
     async saveWod(w) { const L = D().wods, i = L.findIndex(x => x.class_date === w.class_date); if (i >= 0) L[i] = w; else L.push(w); save(); },
     async results(from, to) { return clone(D().results.filter(r => r.class_date >= from && r.class_date <= to)); },
     async saveResult(r) { const L = D().results, i = L.findIndex(x => x.class_date === r.class_date && x.user_id === meId()); const row = { id: nid(), ...r, user_id: meId(), created_at: new Date().toISOString() }; if (i >= 0) L[i] = row; else L.push(row); save(); },

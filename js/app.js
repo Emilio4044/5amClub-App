@@ -60,6 +60,12 @@
     return { list: L.filter(b => b.status === "booked").map(b => b.user_id), wait: L.filter(b => b.status === "wait").sort((a, b) => a.created_at.localeCompare(b.created_at)).map(b => b.user_id), rows: L };
   };
   const wodOf = d => D.wods.find(w => w.class_date === d) || null;
+  // Entrenamiento programado: los miembros lo ven desde visible_at (hora de Guadalajara, UTC-6)
+  const WOD_HM = "06:30";
+  const wodVisAt = (d, hm) => hm ? new Date(d + "T" + hm + ":00-06:00").toISOString() : null;
+  const wodHM = w => w.visible_at ? new Date(new Date(w.visible_at).getTime() - 6 * 3600e3).toISOString().slice(11, 16) : "";
+  const wodStatus = w => !w.visible_at || new Date(w.visible_at) <= new Date() ? "✓ Visible para los miembros en “Hoy”."
+    : "⏰ Programado: los miembros lo ven el " + R.fmtD(new Date(new Date(w.visible_at).getTime() - 6 * 3600e3).toISOString().slice(0, 10)) + " a las " + wodHM(w).replace(/^0/, "") + ".";
 
   // Puntos: llegar +10, no llegar habiendo reservado −5, registrar resultado +5,
   // y extra por racha (clases lun/mié/vie seguidas sin faltar): desde la 3ª +2, 6ª +4, 9ª +6, 12ª +10
@@ -187,7 +193,7 @@
 
   M.hoy = () => {
     const t = T(), tm = R.nextClass(), r = bk(tm), inL = r.list.includes(ME.id), inW = r.wait.includes(ME.id);
-    const w = wodOf(tm), st = streakOf(ME.id), gm = clubMonth(), goal = (D.settings && D.settings.goal) || 120;
+    const wd = R.isClass(t) && wodOf(t) ? t : tm, w = wodOf(wd), st = streakOf(ME.id), gm = clubMonth(), goal = (D.settings && D.settings.goal) || 120;
     const now = new Date(), afterStart = now.getHours() > 5 || (now.getHours() === 5 && now.getMinutes() >= 30);
     const wt = wodOf(t), showRes = R.isClass(t) && afterStart && wt && wt.type !== "none";
     const mine = D.results.find(x => x.user_id === ME.id && x.class_date === t);
@@ -204,7 +210,7 @@
     <div class="card"><div class="row between"><div><p class="eyebrow">Próxima clase · ${R.fmtD(tm)} · ${R.HOURS}</p><h2>${R.clsName(tm)} · ${inL ? "tienes lugar" : inW ? "estás en espera" : "no has reservado"}</h2></div><span class="pill ${inL ? "ok" : inW ? "warn" : "mute"}">${r.list.length}/${R.CUPO}</span></div>
       <p class="eyebrow m0">Quién viene</p>${whoHTML(r.list)}
       ${bookBtn(tm)}</div>
-    <div class="card"><div class="row between"><div><p class="eyebrow">${tm === t ? "Entrenamiento de hoy" : "Entrenamiento · " + R.fmtD(tm)}</p><h2>${esc(w && w.title || "Pronto se publica el entrenamiento")}</h2></div></div>
+    <div class="card"><div class="row between"><div><p class="eyebrow">${wd === t ? "Entrenamiento de hoy" : "Entrenamiento · " + R.fmtD(wd)}</p><h2>${esc(w && w.title || "Pronto se publica el entrenamiento")}</h2></div></div>
       ${w ? `<p class="meta m0">${WT[w.type] || ""}${w.type === "time" && w.cap ? " · time cap " + w.cap + " min" : ""}</p>${w.note ? `<p class="sub">${esc(w.note)}</p>` : ""}
       <ul class="plain wod">${(w.items || []).map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join("")}</ul>` : ""}</div>
     ${showRes ? `<div class="card"><h2>${mine ? "Tu resultado de hoy" : "Registra lo que hiciste"}</h2>
@@ -439,7 +445,8 @@
       <label>Time cap en minutos (solo “por tiempo”)<input id="wCp" type="number" inputmode="numeric" min="0" max="90" value="${w.cap || ""}"></label>
       <label>Nota / calentamiento<textarea id="wN" rows="2" maxlength="300">${esc(w.note)}</textarea></label>
       <label>Ejercicios (uno por línea: ejercicio, reps)<textarea id="wI" rows="5" placeholder="Sentadillas, 15&#10;Lagartijas, 10">${esc((w.items || []).map(i => i.filter(Boolean).join(", ")).join("\n"))}</textarea></label>
-      <button class="btn" type="submit">Publicar entrenamiento</button><p class="sub m0">Todos los miembros lo ven en “Hoy”.</p></form></div>`;
+      <label>Visible para los miembros desde (hora del ${R.fmtD(d)})<input id="wVis" type="time" value="${w.visible_at ? wodHM(w) : WOD_HM}"></label>
+      <button class="btn" type="submit">Guardar entrenamiento</button><p class="sub m0">${w.class_date ? wodStatus(w) : "Puedes guardarlo antes: los miembros lo ven en “Hoy” a partir de la hora indicada. Deja la hora vacía para mostrarlo de inmediato."}</p></form></div>`;
   };
 
   A.pagos = () => {
@@ -755,7 +762,8 @@
       case "chatForm": { const body = val("chatIn"); return act(() => api.sendMessage(f.dataset.member, body), "Mensaje enviado ✓"); }
       case "wodForm": {
         const items = val("wI").split("\n").map(l => l.trim()).filter(Boolean).map(l => { const i = l.lastIndexOf(","); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l, ""]; });
-        return act(() => api.saveWod({ class_date: f.dataset.d, title: val("wT"), type: val("wTy"), cap: num("wCp"), note: val("wN"), items }), "Entrenamiento publicado");
+        const vis = wodVisAt(f.dataset.d, val("wVis"));
+        return act(() => api.saveWod({ class_date: f.dataset.d, title: val("wT"), type: val("wTy"), cap: num("wCp"), note: val("wN"), items, visible_at: vis }), vis && new Date(vis) > new Date() ? "Guardado · visible desde las " + val("wVis").replace(/^0/, "") : "Entrenamiento publicado");
       }
       case "evForm": return act(() => api.saveEvent({ title: val("evT"), date: val("evD"), time: val("evH") || null, place: val("evP") || null, descr: val("evX") || null }), "Evento publicado");
       case "bodyForm": {
