@@ -465,6 +465,16 @@
       <button class="btn ghost" data-act="copy" data-v="${esc(location.origin + location.pathname)}">Copiar link de la app</button></div>`;
   };
 
+  // ---------- Cumpleaños en Miembros (solo coach) ----------
+  const bdOf = id => (D.allBd || []).find(b => b.user_id === id) || null;
+  const bdLine = id => { const b = bdOf(id); if (!b) return `<div class="full meta">🎂 Sin cumpleaños</div>`;
+    const [y, mo, d] = b.bday.split("-").map(Number), u = bdUpcoming([{ user_id: id, month: mo, day: d }], 366)[0];
+    return `<div class="full bdline">🎂 <b>${d} ${R.MON[mo - 1]}</b> · cumple ${new Date(R.parse(T()).getTime() + (u ? u.days : 0) * 864e5).getFullYear() - y}${u ? " · " + bdWhen(u.days).toLowerCase() : ""}</div>`; };
+  const bdForm = id => { const b = bdOf(id) || {};
+    return `<form class="bdCoachForm full col" data-id="${id}"><p class="eyebrow m0">Cumpleaños de ${esc(first(id))}</p>
+      <label>Fecha de nacimiento<input name="d" type="date" max="${T()}" value="${esc(b.bday || "")}"></label>
+      <div class="row end"><button class="btn ghost sm" type="button" data-act="bdOpen" data-id="${id}">Cancelar</button><button class="btn sm" type="submit">Guardar</button></div></form>`; };
+
   // ---------- Contactos de emergencia (solo coach) ----------
   const emOf = id => (D.emergency || []).find(x => x.user_id === id) || null;
   const telHref = p => "tel:" + String(p || "").replace(/[^\d+]/g, "");
@@ -487,8 +497,9 @@
       <div class="kpi"><p class="eyebrow">Asistencias</p><span class="big">${clubMonth()}</span><span class="meta">este mes · meta ${goal}</span></div><div class="kpi"><p class="eyebrow">Promedio</p><span class="big">${days.length ? (tot / days.length).toFixed(1) : "—"}</span><span class="meta">reservas por clase</span></div></div>
     <div class="card"><ul class="plain">${L.map(m => { const ps = payOf(m.id), st = streakOf(m.id), mc = monthCls(m.id), risk = st.n === 0 && mc < 4;
       return `<li class="wrap">${av(m.id)}<div class="grow"><div class="name">${esc(m.name)}</div><div class="meta">${mc} clases este mes · racha ${st.n} clases${m.phone ? " · " + esc(m.phone) : ""}</div></div>
-        <div class="col end">${risk ? '<span class="pill warn">Revisar</span>' : ""}<span class="pill ${ps.k}">${ps.l}</span><button class="btn ghost sm" data-act="msgTo" data-id="${m.id}">Mensaje</button><button class="btn ghost sm" data-act="pwOpen" data-id="${m.id}">Contraseña</button><button class="btn ghost sm" data-act="emOpen" data-id="${m.id}">Emergencia</button></div>
-        ${emLine(m.id)}
+        <div class="col end">${risk ? '<span class="pill warn">Revisar</span>' : ""}<span class="pill ${ps.k}">${ps.l}</span><button class="btn ghost sm" data-act="msgTo" data-id="${m.id}">Mensaje</button><button class="btn ghost sm" data-act="pwOpen" data-id="${m.id}">Contraseña</button><button class="btn ghost sm" data-act="emOpen" data-id="${m.id}">Emergencia</button><button class="btn ghost sm" data-act="bdOpen" data-id="${m.id}">Cumpleaños</button></div>
+        ${bdLine(m.id)}${emLine(m.id)}
+        ${ui.bdOpen === m.id ? bdForm(m.id) : ""}
         ${ui.emOpen === m.id ? emForm(m.id) : ""}
         ${ui.pwOpen === m.id ? `<form class="resetPwForm full row" data-id="${m.id}"><input placeholder="Nueva contraseña (mín. 6)" minlength="6" maxlength="40" required autocomplete="off"><button class="btn sm" type="submit">Guardar</button></form>` : ""}</li>`; }).join("") || '<li class="empty">Aún no hay miembros.</li>'}</ul>
       <p class="sub m0">“Revisar” marca a quien lleva racha 0 y menos de 4 clases este mes.</p></div>
@@ -683,6 +694,7 @@
       case "goChat": ui.tab = "comunidad"; ui.com = "coach"; return render();
       case "goPerfil": ui.tab = "perfil"; ui.pf = "perfil"; return render();
       case "goEm": ui.tab = "perfil"; ui.pf = "perfil"; render(); { const c = document.getElementById("emCard"); if (c) c.scrollIntoView({ behavior: "smooth", block: "center" }); } return;
+      case "bdOpen": ui.bdOpen = ui.bdOpen === id ? null : id; return render();
       case "emOpen": ui.emOpen = ui.emOpen === id ? null : id; return render();
       case "pwOpen": ui.pwOpen = ui.pwOpen === id ? null : id; return render();
       case "recheck": return boot();
@@ -751,6 +763,10 @@
     }
     if (f.classList.contains("cmForm")) { const text = f.querySelector("input").value.trim(); return act(() => api.addComment(+f.dataset.id || f.dataset.id, text)); }
     if (f.classList.contains("ansForm")) { const a = f.querySelector("input").value.trim(); return act(() => api.answer(+f.dataset.id || f.dataset.id, a), "Respuesta publicada"); }
+    if (f.classList.contains("bdCoachForm")) {
+      const uid = f.dataset.id, d = f.elements.d.value;
+      return act(async () => { await api.setBirthdayFor(uid, d); ui.bdOpen = null; }, d ? "Cumpleaños guardado" : "Cumpleaños borrado");
+    }
     if (f.classList.contains("emForm")) {
       const uid = f.dataset.id, n = f.elements.n.value.trim(), t = f.elements.t.value.trim();
       return act(async () => { await api.saveEmergency(uid, n, t); ui.emOpen = null; }, n || t ? "Contacto de emergencia guardado" : "Contacto de emergencia borrado");

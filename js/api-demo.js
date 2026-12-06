@@ -168,6 +168,7 @@ window.makeDemoApi = function () {
     async deleteMeasurement(id) { D().measurements = D().measurements.filter(m => m.id !== id); save(); },
     async myBirthday() { return clone(D().birthdays.find(b => b.user_id === meId()) || null); },
     async allBirthdays() { return clone(D().birthdays); },
+    async setBirthdayFor(userId, bday) { const L = D().birthdays, b = L.find(x => x.user_id === userId); if (!bday) D().birthdays = L.filter(x => x.user_id !== userId); else if (b) b.bday = bday; else L.push({ user_id: userId, bday, public: false }); save(); },
     async saveBirthday(bday, isPublic) { const L = D().birthdays, b = L.find(x => x.user_id === meId()); if (b) Object.assign(b, { bday, public: isPublic }); else L.push({ user_id: meId(), bday, public: isPublic }); save(); },
     async emergencyContacts() { const L = D().emergency || []; return clone(isCoach() ? L : L.filter(x => x.user_id === meId())); },
     async saveEmergency(userId, name, phone) { const L = (D().emergency = (D().emergency || []).filter(x => x.user_id !== userId)); if (name || phone) L.push({ user_id: userId, name, phone }); save(); },

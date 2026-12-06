@@ -108,6 +108,10 @@ window.makeSupabaseApi = function (C) {
     async myBirthday() { return ok(await sb.from("birthdays").select("*").eq("user_id", uid).maybeSingle()); },
     async allBirthdays() { return ok(await sb.from("birthdays").select("*")); },   // el coach ve todos
     async saveBirthday(bday, isPublic) { ok(await sb.from("birthdays").upsert({ user_id: uid, bday, public: isPublic })); },
+    async setBirthdayFor(userId, bday) {   // el coach anota el cumpleaños de un miembro
+      if (!bday) ok(await sb.from("birthdays").delete().eq("user_id", userId));
+      else ok(await sb.from("birthdays").upsert({ user_id: userId, bday }));
+    },
     async clubBirthdays() { return ok(await sb.rpc("club_birthdays")); },
     // Contactos de emergencia: solo el coach (RLS)
     async emergencyContacts() { return ok(await sb.from("emergency_contacts").select("*")); },
