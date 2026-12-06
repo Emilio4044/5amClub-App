@@ -197,7 +197,10 @@
     ${payDue() ? payBanner() : ""}
     <div class="card welcome"><h2>¡Qué gusto que estés aquí! 🌅</h2><p class="m0">Esta es la app de nuestra comunidad: reserva tu clase, mira el entrenamiento del día, sigue tu racha y entérate de los eventos. ¡Nos vemos en clase!</p></div>
     ${(() => { const L = unreadIn(ME.id); return L.length ? `<div class="card accent"><h2>💬 ${L.length > 1 ? L.length + " mensajes nuevos" : "Mensaje nuevo"} de ${esc(C.COACH)}</h2><p class="m0">${esc(L[L.length - 1].body.slice(0, 140))}${L[L.length - 1].body.length > 140 ? "…" : ""}</p><button class="btn" data-act="goChat">Ver y responder</button></div>` : ""; })()}
-    ${!isCoach() && D.emergency && !emOf(ME.id) ? `<div class="card accent"><h2>Agrega tu contacto de emergencia</h2><p class="sub m0">Para saber a quién llamar si te pasa algo en clase. Solo lo ve ${esc(C.COACH)}.</p><button class="btn" data-act="goEm">Agregar ahora</button></div>` : ""}
+    ${(() => { if (isCoach()) return ""; const needEm = D.emergency && !emOf(ME.id), needBd = !D.myBd;
+      if (!needEm && !needBd) return "";
+      const what = [needBd ? "tu cumpleaños" : "", needEm ? "tu contacto de emergencia" : ""].filter(Boolean).join(" y ");
+      return `<div class="card accent"><h2>Completa tu perfil</h2><p class="sub m0">Agrega ${what}. ${needBd ? esc(C.COACH) + " quiere felicitarte en tu día. " : ""}${needEm ? "Así sabemos a quién llamar si te pasa algo en clase. " : ""}Solo lo ve ${esc(C.COACH)}.</p><button class="btn" data-act="${needBd ? "goBd" : "goEm"}">Completar ahora</button></div>`; })()}
     <div class="card"><div class="row between"><div><p class="eyebrow">Próxima clase · ${R.fmtD(tm)} · ${R.HOURS}</p><h2>${R.clsName(tm)} · ${inL ? "tienes lugar" : inW ? "estás en espera" : "no has reservado"}</h2></div><span class="pill ${inL ? "ok" : inW ? "warn" : "mute"}">${r.list.length}/${R.CUPO}</span></div>
       <p class="eyebrow m0">Quién viene</p>${whoHTML(r.list)}
       ${bookBtn(tm)}</div>
@@ -381,9 +384,9 @@
       <form class="emForm col" data-id="${ME.id}"><label>Nombre<input name="n" maxlength="60" required value="${esc(e.name || "")}" placeholder="ej. Laura (mamá)"></label>
       <label>Celular<input name="t" maxlength="20" inputmode="tel" required value="${esc(e.phone || "")}" placeholder="33 0000 0000"></label>
       <button class="btn" type="submit">Guardar contacto</button></form></div>`; })()}
-    <div class="card"><h2>Mi cumpleaños</h2><form id="bdayForm" class="col">
+    <div class="card" id="bdCard"><h2>Mi cumpleaños</h2><p class="sub m0">${esc(C.COACH)} siempre ve tu cumpleaños para poder felicitarte. Tú decides si también lo ve el resto del club.</p><form id="bdayForm" class="col">
       <label>Fecha de nacimiento<input id="bdY" type="date" value="${esc(bd && bd.bday || "")}" max="${T()}" required></label>
-      <label>Quién puede verlo<select id="bdV"><option value="0" ${bd && bd.public ? "" : "selected"}>Solo ${esc(C.COACH)}</option><option value="1" ${bd && bd.public ? "selected" : ""}>Todo el club</option></select></label>
+      <label>¿Quién más puede verlo?<select id="bdV"><option value="0" ${bd && bd.public ? "" : "selected"}>Solo ${esc(C.COACH)}</option><option value="1" ${bd && bd.public ? "selected" : ""}>${esc(C.COACH)} y todo el club</option></select></label>
       <button class="btn" type="submit">Guardar</button><p class="sub m0">El club solo ve el día y el mes, nunca tu edad.</p></form></div>
     <div class="card"><h2>Cambiar contraseña</h2><form id="pwForm" class="col">
       <label>Nueva contraseña<input id="pwNew" type="password" autocomplete="new-password" minlength="6" required></label>
@@ -693,6 +696,7 @@
       case "loginMode": ui.login.step = v; return render();
       case "goChat": ui.tab = "comunidad"; ui.com = "coach"; return render();
       case "goPerfil": ui.tab = "perfil"; ui.pf = "perfil"; return render();
+      case "goBd": ui.tab = "perfil"; ui.pf = "perfil"; render(); { const c = document.getElementById("bdCard"); if (c) c.scrollIntoView({ behavior: "smooth", block: "center" }); } return;
       case "goEm": ui.tab = "perfil"; ui.pf = "perfil"; render(); { const c = document.getElementById("emCard"); if (c) c.scrollIntoView({ behavior: "smooth", block: "center" }); } return;
       case "bdOpen": ui.bdOpen = ui.bdOpen === id ? null : id; return render();
       case "emOpen": ui.emOpen = ui.emOpen === id ? null : id; return render();
