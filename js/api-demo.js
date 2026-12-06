@@ -62,9 +62,9 @@ window.makeDemoApi = function () {
       { id: 2, user_id: "m8", q: "¿Qué llevo si llueve?", a: null, created_at: ts(60 * 5), answered_at: null }
     ];
     const messages = [
-      { id: 1, member_id: "m1", sender_id: "coach", body: "¡Bienvenida Ana! Cualquier duda me escribes por aquí.", created_at: ts(60 * 48) },
-      { id: 2, member_id: "m1", sender_id: "m1", body: "Gracias Emilio, el lunes llego 5:20.", created_at: ts(60 * 47) },
-      { id: 3, member_id: "m7", sender_id: "m7", body: "Emilio, ¿el viernes es en parejas?", created_at: ts(90) }
+      { id: 1, member_id: "m1", sender_id: "coach", body: "¡Bienvenida Ana! Cualquier duda me escribes por aquí.", created_at: ts(60 * 48), read_at: ts(60 * 47) },
+      { id: 2, member_id: "m1", sender_id: "m1", body: "Gracias Emilio, el lunes llego 5:20.", created_at: ts(60 * 47), read_at: ts(60 * 46) },
+      { id: 3, member_id: "m7", sender_id: "m7", body: "Emilio, ¿el viernes es en parejas?", created_at: ts(90), read_at: null }
     ];
     const events = [
       { id: 1, title: "Caminata al amanecer", date: R.add(T, 10), time: "6:00", place: "Bosque de La Primavera", descr: "Ruta de 8 km, nivel fácil. Trae agua y lámpara.", created_at: ts(60 * 24), going: ["m2", "m3", "m5"] },
@@ -155,7 +155,8 @@ window.makeDemoApi = function () {
     async ask(q) { D().questions.push({ id: nid(), user_id: meId(), q, a: null, created_at: new Date().toISOString(), answered_at: null }); save(); },
     async answer(id, a) { Object.assign(D().questions.find(x => x.id === id), { a, answered_at: new Date().toISOString() }); save(); },
     async messages() { return clone(D().messages.filter(m => isCoach() || m.member_id === meId())); },
-    async sendMessage(memberId, body) { D().messages.push({ id: nid(), member_id: memberId, sender_id: meId(), body, created_at: new Date().toISOString() }); save(); },
+    async sendMessage(memberId, body) { D().messages.push({ id: nid(), member_id: memberId, sender_id: meId(), body, created_at: new Date().toISOString(), read_at: null }); save(); },
+    async markRead(memberId) { const now = new Date().toISOString(); D().messages.forEach(m => { if (m.member_id === memberId && m.sender_id !== meId() && !m.read_at) m.read_at = now; }); save(); },
 
     async events() { return clone(D().events.slice().sort((a, b) => a.date.localeCompare(b.date))); },
     async saveEvent(e) { D().events.push({ id: nid(), ...e, created_at: new Date().toISOString(), going: [] }); save(); },

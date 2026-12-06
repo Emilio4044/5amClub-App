@@ -188,6 +188,7 @@
     const wk = myCheckins().filter(d => d >= R.weekStart(t)).length;
     return `<div><p class="eyebrow">${R.DOW[R.parse(t).getDay()]} ${R.fmt(t)}</p><h1>Buenos días, ${esc((ME.name || "").split(" ")[0])}</h1></div>
     ${payBanner()}
+    ${(() => { const L = unreadIn(ME.id); return L.length ? `<div class="card accent"><h2>💬 ${L.length > 1 ? L.length + " mensajes nuevos" : "Mensaje nuevo"} de ${esc(C.COACH)}</h2><p class="m0">${esc(L[L.length - 1].body.slice(0, 140))}${L[L.length - 1].body.length > 140 ? "…" : ""}</p><button class="btn" data-act="goChat">Ver y responder</button></div>` : ""; })()}
     ${!isCoach() && D.emergency && !emOf(ME.id) ? `<div class="card accent"><h2>Agrega tu contacto de emergencia</h2><p class="sub m0">Para saber a quién llamar si te pasa algo en clase. Solo lo ve ${esc(C.COACH)}.</p><button class="btn" data-act="goEm">Agregar ahora</button></div>` : ""}
     <div class="card"><div class="row between"><div><p class="eyebrow">Próxima clase · ${R.fmtD(tm)} · ${R.HOURS}</p><h2>${R.clsName(tm)} · ${inL ? "tienes lugar" : inW ? "estás en espera" : "no has reservado"}</h2></div><span class="pill ${inL ? "ok" : inW ? "warn" : "mute"}">${r.list.length}/${R.CUPO}</span></div>
       <p class="eyebrow m0">Quién viene</p>${whoHTML(r.list)}
@@ -278,13 +279,35 @@
     ${D.questions.map(q => `<div class="card"><div class="row">${av(q.user_id)}<div class="grow"><div class="name">${esc(nameOf(q.user_id))}</div><div>${esc(q.q)}</div></div></div>
       ${q.a ? `<div class="cm"><b>${esc(C.COACH)}:</b> ${esc(q.a)}</div>` : isCoach() ? `<form class="row ansForm" data-id="${q.id}"><input placeholder="Tu respuesta" maxlength="500" required><button class="btn sm" type="submit">Responder</button></form>` : `<span class="pill mute self-start">Esperando respuesta</span>`}</div>`).join("") || '<div class="card"><p class="empty">Aún no hay dudas.</p></div>'}`;
   }
+  // ---------- Mensajes no leídos ----------
+  // Con la columna read_at (06_mensajes.sql) se sabe en todos los dispositivos; sin ella, se recuerda en este dispositivo
+  const hasReadCol = () => !D.messages.length || D.messages.some(m => "read_at" in m);
+  const seenKey = conv => "5am-seen-" + ME.id + "-" + conv;
+  const seenAt = conv => { try { return localStorage.getItem(seenKey(conv)) || ""; } catch (e) { return ""; } };
+  const unreadIn = conv => D.messages.filter(m => m.member_id === conv && m.sender_id !== ME.id && (hasReadCol() ? !m.read_at : m.created_at > seenAt(conv)));
+  const unreadTotal = () => isCoach() && coachSide() ? members().reduce((n, m) => n + unreadIn(m.id).length, 0) : unreadIn(ME.id).length;
+  function markSeen(conv) {
+    const L = unreadIn(conv); if (!L.length) return;
+    const now = new Date().toISOString(); L.forEach(m => { m.read_at = now; });
+    try { localStorage.setItem(seenKey(conv), now); } catch (e) { }
+    if (hasReadCol()) api.markRead(conv).catch(e => console.warn(e));
+    setTimeout(updateBadges, 0);
+  }
+  const dot = n => n ? `<i class="dot" aria-label="${n} sin leer">${n > 9 ? "9+" : n}</i>` : "";
+  function updateBadges() {
+    const n = unreadTotal(), b = document.querySelector('nav [data-tab="comunidad"]');
+    if (b) { const d = b.querySelector(".dot"); if (d) d.remove(); if (n) b.insertAdjacentHTML("beforeend", dot(n)); }
+  }
+
   function chatHTML(memberId) {
     const L = D.messages.filter(m => m.member_id === memberId);
-    return `<div class="chat" id="chat">${L.map(m => `<div class="msg ${m.sender_id === ME.id ? "mine" : "them"}">${esc(m.body)}<span class="mt">${R.ago(m.created_at)}</span></div>`).join("") || '<p class="empty">Aún no hay mensajes.</p>'}</div>
+    const lastMine = L.filter(m => m.sender_id === ME.id).pop();
+    const status = m => m !== lastMine ? "" : (hasReadCol() && m.read_at ? " · ✓✓ Visto" : " · ✓ Enviado");
+    return `<div class="chat" id="chat">${L.map(m => `<div class="msg ${m.sender_id === ME.id ? "mine" : "them"}">${esc(m.body)}<span class="mt">${R.ago(m.created_at)}${status(m)}</span></div>`).join("") || '<p class="empty">Aún no hay mensajes.</p>'}</div>
     <form id="chatForm" class="row" data-member="${esc(memberId)}"><input id="chatIn" placeholder="Mensaje" maxlength="1000" required autocomplete="off"><button class="btn sm" type="submit">Enviar</button></form>`;
   }
   M.comunidad = () => {
-    const seg = `<div class="seg"><button data-act="com" data-v="feed" aria-pressed="${ui.com === "feed"}">Muro</button><button data-act="com" data-v="dudas" aria-pressed="${ui.com === "dudas"}">Dudas</button><button data-act="com" data-v="coach" aria-pressed="${ui.com === "coach"}">${esc(C.COACH)}</button></div>`;
+    const seg = `<div class="seg"><button data-act="com" data-v="feed" aria-pressed="${ui.com === "feed"}">Muro</button><button data-act="com" data-v="dudas" aria-pressed="${ui.com === "dudas"}">Dudas</button><button data-act="com" data-v="coach" aria-pressed="${ui.com === "coach"}">${esc(C.COACH)}${unreadIn(ME.id).length ? " (" + unreadIn(ME.id).length + ")" : ""}</button></div>`;
     if (ui.com === "dudas") return `<div><h1>Comunidad</h1></div>${seg}${dudasHTML()}`;
     if (ui.com === "coach") return `<div><h1>Comunidad</h1></div>${seg}
       <div class="card"><h2>Chat con ${esc(C.COACH)}</h2>${chatHTML(ME.id)}</div>
@@ -468,7 +491,7 @@
   };
 
   A.comunidad = () => {
-    const seg = `<div class="seg"><button data-act="acom" data-v="mensajes" aria-pressed="${ui.acom === "mensajes"}">Mensajes</button><button data-act="acom" data-v="dudas" aria-pressed="${ui.acom === "dudas"}">Dudas${D.questions.filter(q => !q.a).length ? " (" + D.questions.filter(q => !q.a).length + ")" : ""}</button><button data-act="acom" data-v="feed" aria-pressed="${ui.acom === "feed"}">Muro</button></div>`;
+    const seg = `<div class="seg"><button data-act="acom" data-v="mensajes" aria-pressed="${ui.acom === "mensajes"}">Mensajes${unreadTotal() ? " (" + unreadTotal() + ")" : ""}</button><button data-act="acom" data-v="dudas" aria-pressed="${ui.acom === "dudas"}">Dudas${D.questions.filter(q => !q.a).length ? " (" + D.questions.filter(q => !q.a).length + ")" : ""}</button><button data-act="acom" data-v="feed" aria-pressed="${ui.acom === "feed"}">Muro</button></div>`;
     if (ui.acom === "dudas") return `<div><h1>Comunidad</h1></div>${seg}${dudasHTML()}`;
     if (ui.acom === "feed") return `<div><h1>Comunidad</h1></div>${seg}${feedHTML()}`;
     if (ui.chat && D.profiles.some(p => p.id === ui.chat)) return `<div class="row"><button class="btn ghost sm" data-act="chat" data-id="">← Volver</button><h1 class="grow">${esc(nameOf(ui.chat))}</h1></div>
@@ -476,7 +499,7 @@
     const last = {}; D.messages.forEach(m => last[m.member_id] = m);
     const convs = members().map(m => ({ m, l: last[m.id] })).sort((a, b) => (b.l ? b.l.created_at : "").localeCompare(a.l ? a.l.created_at : ""));
     return `<div><h1>Comunidad</h1></div>${seg}
-    <div class="card"><ul class="plain">${convs.map(({ m, l }) => `<li class="tap" data-act="chat" data-id="${m.id}">${av(m.id)}<div class="grow"><div class="name">${esc(m.name)}</div><div class="meta ellip">${l ? (l.sender_id === ME.id ? "Tú: " : "") + esc(l.body) : "Sin mensajes"}</div></div>${l && l.sender_id !== ME.id ? '<span class="pill acc">Nuevo</span>' : ""}</li>`).join("") || '<li class="empty">Aún no hay miembros.</li>'}</ul></div>`;
+    <div class="card"><ul class="plain">${convs.map(({ m, l }) => `<li class="tap" data-act="chat" data-id="${m.id}">${av(m.id)}<div class="grow"><div class="name">${esc(m.name)}</div><div class="meta ellip">${l ? (l.sender_id === ME.id ? "Tú: " : "") + esc(l.body) : "Sin mensajes"}</div></div>${unreadIn(m.id).length ? `<span class="pill bad">${unreadIn(m.id).length} nuevo${unreadIn(m.id).length > 1 ? "s" : ""}</span>` : ""}</li>`).join("") || '<li class="empty">Aún no hay miembros.</li>'}</ul></div>`;
   };
 
   A.eventos = () => {
@@ -532,6 +555,14 @@
       <label class="demosel">Ver como<select id="demoWho">${api.demoUsers.map(([id, l]) => `<option value="${id}" ${api.demoMe() === id ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <button data-act="demoReset">Reiniciar</button></div>`;
   }
+  // Actualizar datos cada 45 s (mensajes nuevos, reservas) si la app está abierta y no se está escribiendo
+  setInterval(() => {
+    if (document.hidden || !SES || !D || booting || stage() !== "app") return;
+    const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value) return;
+    refresh().then(render).catch(() => { });
+  }, 45000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && SES && D && !booting && stage() === "app") refresh().then(render).catch(() => { }); });
+
   function render() {
     saveUI();
     const v = $("#view"), nav = $("#tabs"), hdr = $("#hdr");
@@ -549,10 +580,10 @@
     const pend = D.profiles.filter(p => p.role === "pending" && p.name).length;
     $("#hdrSub").textContent = coach ? "Panel del coach" : "Funcional · 5:30 am";
     $("#roleSw").innerHTML = isCoach() ? `<button data-act="side" data-v="member" aria-pressed="${!coach}">Miembro</button><button data-act="side" data-v="coach" aria-pressed="${coach}">Coach</button>` : "";
-    nav.innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" ${k === cur ? 'aria-current="page"' : ""}>${ICON[k === "comunidad" ? "comunidad" : k]}<span>${l}${k === "altas" && pend ? " (" + pend + ")" : ""}</span></button>`).join("");
+    nav.innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" ${k === cur ? 'aria-current="page"' : ""}>${ICON[k === "comunidad" ? "comunidad" : k]}<span>${l}${k === "altas" && pend ? " (" + pend + ")" : ""}</span>${k === "comunidad" ? dot(unreadTotal()) : ""}</button>`).join("");
     const f = coach ? A[ui.atab] : M[ui.tab];
     try { v.innerHTML = f(); } catch (e) { console.error(e); v.innerHTML = `<div class="card"><p>Hubo un error al mostrar esta pantalla.</p><pre class="meta">${esc(e.message)}</pre></div>`; }
-    const ch = $("#chat"); if (ch) ch.scrollTop = ch.scrollHeight;
+    const ch = $("#chat"); if (ch) { ch.scrollTop = ch.scrollHeight; markSeen(coach ? ui.chat : ME.id); }
     window.scrollTo(0, same ? y : 0);
   }
   function stage() {
@@ -641,6 +672,7 @@
       case "install": if (installEvt) { installEvt.prompt(); installEvt = null; } return;
       case "logout": return api.signOut().then(() => { SES = null; ME = null; D = null; ui.login = { step: "login", email: "" }; render(); });
       case "loginMode": ui.login.step = v; return render();
+      case "goChat": ui.tab = "comunidad"; ui.com = "coach"; return render();
       case "goEm": ui.tab = "perfil"; ui.pf = "perfil"; render(); { const c = document.getElementById("emCard"); if (c) c.scrollIntoView({ behavior: "smooth", block: "center" }); } return;
       case "emOpen": ui.emOpen = ui.emOpen === id ? null : id; return render();
       case "pwOpen": ui.pwOpen = ui.pwOpen === id ? null : id; return render();
@@ -695,7 +727,7 @@
       case "postForm": { const text = val("postIn"), file = $("#postImg").files[0];
         return act(async () => { const blob = file ? await resizeImage(file, api.mode === "demo" ? 800 : 1280) : null; await api.addPost(text, blob); }, "Publicado"); }
       case "qForm": return act(() => api.ask(val("qIn")), "Pregunta enviada");
-      case "chatForm": { const body = val("chatIn"); return act(() => api.sendMessage(f.dataset.member, body)); }
+      case "chatForm": { const body = val("chatIn"); return act(() => api.sendMessage(f.dataset.member, body), "Mensaje enviado ✓"); }
       case "wodForm": {
         const items = val("wI").split("\n").map(l => l.trim()).filter(Boolean).map(l => { const i = l.lastIndexOf(","); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l, ""]; });
         return act(() => api.saveWod({ class_date: f.dataset.d, title: val("wT"), type: val("wTy"), cap: num("wCp"), note: val("wN"), items }), "Entrenamiento publicado");

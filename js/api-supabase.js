@@ -87,6 +87,7 @@ window.makeSupabaseApi = function (C) {
     async answer(id, a) { ok(await sb.from("questions").update({ a, answered_at: new Date().toISOString() }).eq("id", id)); },
     async messages() { return ok(await sb.from("messages").select("*").order("created_at").limit(2000)); },
     async sendMessage(memberId, body) { ok(await sb.from("messages").insert({ member_id: memberId, body, sender_id: uid })); },
+    async markRead(memberId) { ok(await sb.rpc("mark_messages_read", { conv: memberId })); },
 
     // ---------- Eventos ----------
     async events() {
