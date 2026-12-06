@@ -178,45 +178,60 @@
   const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
   async function makeShareImage(d) {
     const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-    const g = cv.getContext("2d"), ORANGE = "#f28c3a", GREEN = "#10211b", SOFT = "#c8d0c8";
-    try { await Promise.all(["700 80px Outfit", "600 40px Figtree", "500 36px Figtree", "800 40px Figtree"].map(f => document.fonts.load(f))); } catch (e) { }
+    const g = cv.getContext("2d"), ORANGE = "#f28c3a", GREEN = "#10211b", SOFT = "#c8d0c8", X = 80, MAXW = W - 160;
+    try { await Promise.all(["700 80px Outfit", "600 40px Figtree", "500 36px Figtree", "700 40px Figtree"].map(f => document.fonts.load(f))); } catch (e) { }
     if (!shareBg) shareBg = await loadImg("icons/share-bg.jpg").catch(() => null);
+    const w = wodOf(d), res = (D.myRes || []).find(r => r.class_date === d), ws = watchOf(d);
+    const st = d === T() ? streakOf(ME.id).n : 0, tiles = ws ? WS.filter(([k]) => ws[k] != null) : [];
+    const hasRes = res && res.type !== "none", stars = hasRes && res.stars;
+    let items = (w && w.items || []).filter(i => i && i[0]);
+    // alturas de cada bloque para que todo quepa; la foto se ajusta al espacio que sobra
+    const FOOT = 230, MINIMG = 560;
+    const need = n => 70 + 100 + (hasRes ? 84 : 0) + (stars ? 58 : 0) + (st > 0 ? 70 : 0) + (n ? 36 + n * 60 + 40 : 0) + (tiles.length ? 50 + 160 : 0);
+    while (items.length > 3 && H - FOOT - need(items.length) < MINIMG) items = items.slice(0, -1);
+    const more = (w && w.items || []).filter(i => i && i[0]).length - items.length;
+    const top = Math.min(1000, Math.max(MINIMG, H - FOOT - need(items.length) - (more > 0 ? 50 : 0)));
+    const slack = H - FOOT - need(items.length) - top - (more > 0 ? 50 : 0) - 40, lh = items.length ? Math.round(Math.min(78, 60 + Math.max(0, slack) / (items.length + 1))) : 60, fs = lh > 68 ? 46 : 40;
     g.fillStyle = GREEN; g.fillRect(0, 0, W, H);
-    if (shareBg) g.drawImage(shareBg, 0, 0, W, W);
-    const gr = g.createLinearGradient(0, 600, 0, 960); gr.addColorStop(0, "rgba(16,33,27,0)"); gr.addColorStop(1, GREEN);
-    g.fillStyle = gr; g.fillRect(0, 600, W, 480);
-    const w = wodOf(d), res = (D.myRes || []).find(r => r.class_date === d), ws = watchOf(d), X = 80, MAXW = W - 160;
+    if (shareBg) { const iw = shareBg.width, ih = shareBg.height, imgH = top + 60, sh = Math.min(ih, iw * imgH / W), sy = Math.max(0, (ih - sh) / 2 + ih * 0.03); g.drawImage(shareBg, 0, Math.min(sy, ih - sh), iw, sh, 0, 0, W, imgH); }
+    const gr = g.createLinearGradient(0, top - 300, 0, top + 60); gr.addColorStop(0, "rgba(16,33,27,0)"); gr.addColorStop(1, GREEN);
+    g.fillStyle = gr; g.fillRect(0, top - 300, W, 362);
     const fit = (txt, font, size, max) => { let s = size; do { g.font = font.replace("{}", s + "px"); s -= 2; } while (g.measureText(txt).width > max && s > 24); };
-    let y = 960;
-    g.textBaseline = "alphabetic";
+    let y = top + 30;
     const dt = R.parse(d), DOWL = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
+    g.textBaseline = "alphabetic";
     g.fillStyle = ORANGE; g.font = "700 38px Figtree"; g.letterSpacing = "4px";
-    g.fillText(`${DOWL[dt.getDay()]} ${dt.getDate()} ${R.MON[dt.getMonth()].toUpperCase()} · ${R.clsName(d).toUpperCase()}`, X, y); g.letterSpacing = "0px";
+    g.fillText(`${DOWL[dt.getDay()]} ${dt.getDate()} ${R.MON[dt.getMonth()].toUpperCase()} · ${R.clsName(d).toUpperCase()}`, X, y, MAXW); g.letterSpacing = "0px";
     y += 96;
     const title = (w && w.title) || R.clsName(d);
     g.fillStyle = "#fff"; fit(title, "700 {} Outfit", 92, MAXW); g.fillText(title, X, y);
-    if (res && res.type !== "none") {
-      y += 88; g.fillStyle = ORANGE; const sc = scoreText(res); fit(sc, "700 {} Outfit", 64, MAXW); g.fillText(sc, X, y);
-      if (res.stars) { y += 60; g.fillStyle = ORANGE; g.font = "500 44px Figtree"; g.fillText("★".repeat(res.stars) + "☆".repeat(5 - res.stars), X, y); }
+    if (hasRes) { y += 84; g.fillStyle = ORANGE; const sc = scoreText(res); fit(sc, "700 {} Outfit", 62, MAXW); g.fillText(sc, X, y); }
+    if (stars) { y += 58; g.fillStyle = ORANGE; g.font = "500 44px Figtree"; g.fillText("★".repeat(res.stars) + "☆".repeat(5 - res.stars), X, y); }
+    if (st > 0) { y += 70; g.fillStyle = "#fff"; g.font = "700 46px Outfit"; g.fillText(`🔥 Racha de ${st} ${st === 1 ? "clase" : "clases"}`, X, y); }
+    if (items.length) {
+      y += 36;
+      g.fillStyle = "rgba(255,255,255,0.06)"; g.beginPath(); g.roundRect(X - 24, y, MAXW + 48, items.length * lh + 40 + (more > 0 ? 50 : 0), 26); g.fill();
+      y += 14;
+      for (const [a, b] of items) {
+        y += lh; g.font = `500 ${fs}px Figtree`; const bw = b ? g.measureText(b).width : 0;
+        g.fillStyle = ORANGE; g.fillText(b || "", W - X - bw, y);
+        g.fillStyle = "#fff"; fit(a, "500 {} Figtree", fs, MAXW - bw - 30); g.fillText(a, X, y);
+      }
+      if (more > 0) { y += 50; g.fillStyle = SOFT; g.font = "500 34px Figtree"; g.fillText(`+ ${more} más`, X, y); }
+      y += 26;
     }
-    if (d === T()) { const st = streakOf(ME.id).n; if (st > 0) { y += 70; g.fillStyle = "#fff"; g.font = "700 48px Outfit"; g.fillText(`🔥 Racha de ${st} ${st === 1 ? "clase" : "clases"}`, X, y); } }
-    y += 46;
-    const tiles = ws ? WS.filter(([k]) => ws[k] != null) : [];
     if (tiles.length) {
-      const cw = (MAXW - 32) / 2, ch = 170;
+      y += 50; const n = tiles.length, gap = 20, cw = (MAXW - gap * (n - 1)) / n, ch = 160;
+      const SH = { hr_avg: "Pulso prom.", hr_max: "Pulso máx.", kcal: "Calorías", minutes: "Minutos" };
       tiles.forEach(([k, ic, l, u], i) => {
-        const cx = X + (i % 2) * (cw + 32), cy = y + Math.floor(i / 2) * (ch + 26);
-        g.fillStyle = "rgba(255,255,255,0.07)"; g.strokeStyle = "rgba(242,140,58,0.55)"; g.lineWidth = 3;
-        g.beginPath(); g.roundRect(cx, cy, cw, ch, 28); g.fill(); g.stroke();
-        g.fillStyle = SOFT; g.font = "600 34px Figtree"; g.fillText(ic + " " + l, cx + 32, cy + 56);
-        g.fillStyle = "#fff"; g.font = "700 84px Outfit"; g.fillText(String(ws[k]), cx + 32, cy + 140);
-        const vw = g.measureText(String(ws[k])).width; g.fillStyle = SOFT; g.font = "500 36px Figtree"; g.fillText(u, cx + 44 + vw, cy + 138);
+        const cx = X + i * (cw + gap);
+        g.fillStyle = "rgba(255,255,255,0.07)"; g.strokeStyle = "rgba(242,140,58,0.6)"; g.lineWidth = 3;
+        g.beginPath(); g.roundRect(cx, y, cw, ch, 24); g.fill(); g.stroke();
+        g.fillStyle = SOFT; fit(ic + " " + SH[k], "600 {} Figtree", n > 2 ? 28 : 34, cw - 36); g.fillText(ic + " " + SH[k], cx + 18, y + 48);
+        g.fillStyle = "#fff"; fit(String(ws[k]), "700 {} Outfit", n > 2 ? 64 : 80, cw - 36); g.fillText(String(ws[k]), cx + 18, y + 118);
+        g.fillStyle = SOFT; g.font = "500 28px Figtree"; g.fillText(u, cx + 18, y + 148);
       });
-      y += Math.ceil(tiles.length / 2) * (170 + 26);
-    } else if (w && (w.items || []).length) {
-      g.font = "500 42px Figtree";
-      for (const [a, b] of w.items.slice(0, 7)) { if (y > H - 300) break; y += 66; g.fillStyle = "#fff"; g.fillText(a, X, y); g.fillStyle = ORANGE; const bw = g.measureText(b || "").width; g.fillText(b || "", W - X - bw, y); }
-      y += 40;
+      y += ch;
     }
     // pie
     g.fillStyle = "rgba(242,140,58,0.8)"; g.fillRect(X, H - 186, 120, 6);
