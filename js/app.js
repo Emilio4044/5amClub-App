@@ -154,11 +154,18 @@
 
   const whoHTML = ids => ids.length ? `<div class="chips">${ids.map(id => `<span class="chip${id === ME.id ? " me" : ""}">${esc(first(id))}</span>`).join("")}</div>` : `<p class="sub m0">Aún nadie ha reservado.</p>`;
 
+  // El aviso de pago sale en Hoy solo desde el día de pago (o si no hay pago); si no, solo en el Perfil
+  function payDue() {
+    if (isCoach()) return false;
+    const m = ms(ME.id), pu = m && m.paid_until;
+    return !pu || R.today() >= R.nextPayDay(pu);
+  }
   function payBanner() {
     if (isCoach()) return "";
     const m = ms(ME.id), pu = m && m.paid_until, ps = R.payState(pu), ge = R.graceEnd(pu);
     if (!pu) return `<div class="paybar bad"><b>Aún no hay pago registrado</b><div class="pbs">Paga tu paquete de ${R.PACK} clases con ${esc(C.COACH)} (efectivo o transferencia) para poder reservar.</div></div>`;
     if (ps.k === "ok") return `<div class="paybar ok"><b>Estás al corriente</b> · próximo pago: ${R.fmtD(R.nextPayDay(pu))}<div class="pbs">Clases restantes: ${R.classesLeft(pu)}. Si no alcanzas a pagar, tienes ${R.GRACE} clases de cortesía (hasta el ${R.fmtD(ge)}).</div></div>`;
+    if (ps.k === "warn" && R.today() === R.nextPayDay(pu)) return `<div class="paybar warn"><b>Hoy toca renovar tu paquete</b> · ${R.PACK} clases<div class="pbs">Paga con ${esc(C.COACH)} en efectivo o transferencia. Si hoy no alcanzas, puedes seguir reservando hasta el ${R.fmtD(ge)}.</div></div>`;
     if (ps.k === "warn") return `<div class="paybar warn"><b>Clases de cortesía</b> · tu paquete terminó el ${R.fmt(pu)}<div class="pbs">Puedes reservar hasta el ${R.fmtD(ge)}. Después ya no podrás reservar. Paga con ${esc(C.COACH)} para seguir.</div></div>`;
     return `<div class="paybar bad"><b>Reservas bloqueadas</b> · tu paquete terminó el ${R.fmt(pu)}<div class="pbs">Las ${R.GRACE} clases de cortesía ya pasaron. Paga con ${esc(C.COACH)} para volver a reservar.</div></div>`;
   }
@@ -187,6 +194,7 @@
     const best = D.results.filter(x => x.class_date === t && x.shared && x.type === (wt && wt.type)).sort(scoreCmp).slice(0, 5);
     const wk = myCheckins().filter(d => d >= R.weekStart(t)).length;
     return `<div><p class="eyebrow">${R.DOW[R.parse(t).getDay()]} ${R.fmt(t)}</p><h1>Buenos días, ${esc((ME.name || "").split(" ")[0])}</h1></div>
+    ${payDue() ? payBanner() : ""}
     <div class="card welcome"><h2>¡Qué gusto que estés aquí! 🌅</h2><p class="m0">Esta es la app de nuestra comunidad: reserva tu clase, mira el entrenamiento del día, sigue tu racha y entérate de los eventos. ¡Nos vemos en clase!</p></div>
     ${(() => { const L = unreadIn(ME.id); return L.length ? `<div class="card accent"><h2>💬 ${L.length > 1 ? L.length + " mensajes nuevos" : "Mensaje nuevo"} de ${esc(C.COACH)}</h2><p class="m0">${esc(L[L.length - 1].body.slice(0, 140))}${L[L.length - 1].body.length > 140 ? "…" : ""}</p><button class="btn" data-act="goChat">Ver y responder</button></div>` : ""; })()}
     ${!isCoach() && D.emergency && !emOf(ME.id) ? `<div class="card accent"><h2>Agrega tu contacto de emergencia</h2><p class="sub m0">Para saber a quién llamar si te pasa algo en clase. Solo lo ve ${esc(C.COACH)}.</p><button class="btn" data-act="goEm">Agregar ahora</button></div>` : ""}
