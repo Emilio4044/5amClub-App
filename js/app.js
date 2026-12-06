@@ -183,61 +183,78 @@
     if (!shareBg) shareBg = await loadImg("icons/share-bg.jpg").catch(() => null);
     const w = wodOf(d), res = (D.myRes || []).find(r => r.class_date === d), ws = watchOf(d);
     const st = d === T() ? streakOf(ME.id).n : 0, tiles = ws ? WS.filter(([k]) => ws[k] != null) : [];
-    const hasRes = res && res.type !== "none", stars = hasRes && res.stars;
-    let items = (w && w.items || []).filter(i => i && i[0]);
-    // alturas de cada bloque para que todo quepa; la foto se ajusta al espacio que sobra
-    const FOOT = 230, MINIMG = 560;
-    const need = n => 70 + 100 + (hasRes ? 84 : 0) + (stars ? 58 : 0) + (st > 0 ? 70 : 0) + (n ? 36 + n * 60 + 40 : 0) + (tiles.length ? 50 + 160 : 0);
-    while (items.length > 3 && H - FOOT - need(items.length) < MINIMG) items = items.slice(0, -1);
-    const more = (w && w.items || []).filter(i => i && i[0]).length - items.length;
-    const top = Math.min(1000, Math.max(MINIMG, H - FOOT - need(items.length) - (more > 0 ? 50 : 0)));
-    const slack = H - FOOT - need(items.length) - top - (more > 0 ? 50 : 0) - 40, lh = items.length ? Math.round(Math.min(78, 60 + Math.max(0, slack) / (items.length + 1))) : 60, fs = lh > 68 ? 46 : 40;
-    g.fillStyle = GREEN; g.fillRect(0, 0, W, H);
-    if (shareBg) { const iw = shareBg.width, ih = shareBg.height, imgH = top + 60, sh = Math.min(ih, iw * imgH / W), sy = Math.max(0, (ih - sh) / 2 + ih * 0.03); g.drawImage(shareBg, 0, Math.min(sy, ih - sh), iw, sh, 0, 0, W, imgH); }
-    const gr = g.createLinearGradient(0, top - 300, 0, top + 60); gr.addColorStop(0, "rgba(16,33,27,0)"); gr.addColorStop(1, GREEN);
-    g.fillStyle = gr; g.fillRect(0, top - 300, W, 362);
-    const fit = (txt, font, size, max) => { let s = size; do { g.font = font.replace("{}", s + "px"); s -= 2; } while (g.measureText(txt).width > max && s > 24); };
-    let y = top + 30;
-    const dt = R.parse(d), DOWL = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
+    const hasRes = res && res.type !== "none";
+    const fit = (txt, font, size, max) => { let s = size; do { g.font = font.replace("{}", s + "px"); s -= 2; } while (g.measureText(txt).width > max && s > 20); };
+    const box = (x, y, w_, h, r, fill, stroke) => { g.beginPath(); g.roundRect(x, y, w_, h, r); g.fillStyle = fill; g.fill(); if (stroke) { g.strokeStyle = stroke; g.lineWidth = 3; g.stroke(); } };
     g.textBaseline = "alphabetic";
-    g.fillStyle = ORANGE; g.font = "700 38px Figtree"; g.letterSpacing = "4px";
-    g.fillText(`${DOWL[dt.getDay()]} ${dt.getDate()} ${R.MON[dt.getMonth()].toUpperCase()} · ${R.clsName(d).toUpperCase()}`, X, y, MAXW); g.letterSpacing = "0px";
-    y += 96;
-    const title = (w && w.title) || R.clsName(d);
-    g.fillStyle = "#fff"; fit(title, "700 {} Outfit", 92, MAXW); g.fillText(title, X, y);
-    if (hasRes) { y += 84; g.fillStyle = ORANGE; const sc = scoreText(res); fit(sc, "700 {} Outfit", 62, MAXW); g.fillText(sc, X, y); }
-    if (stars) { y += 58; g.fillStyle = ORANGE; g.font = "500 44px Figtree"; g.fillText("★".repeat(res.stars) + "☆".repeat(5 - res.stars), X, y); }
-    if (st > 0) { y += 70; g.fillStyle = "#fff"; g.font = "700 46px Outfit"; g.fillText(`🔥 Racha de ${st} ${st === 1 ? "clase" : "clases"}`, X, y); }
-    if (items.length) {
-      y += 36;
-      g.fillStyle = "rgba(255,255,255,0.06)"; g.beginPath(); g.roundRect(X - 24, y, MAXW + 48, items.length * lh + 40 + (more > 0 ? 50 : 0), 26); g.fill();
-      y += 14;
-      for (const [a, b] of items) {
-        y += lh; g.font = `500 ${fs}px Figtree`; const bw = b ? g.measureText(b).width : 0;
-        g.fillStyle = ORANGE; g.fillText(b || "", W - X - bw, y);
-        g.fillStyle = "#fff"; fit(a, "500 {} Figtree", fs, MAXW - bw - 30); g.fillText(a, X, y);
-      }
-      if (more > 0) { y += 50; g.fillStyle = SOFT; g.font = "500 34px Figtree"; g.fillText(`+ ${more} más`, X, y); }
-      y += 26;
-    }
-    if (tiles.length) {
-      y += 50; const n = tiles.length, gap = 20, cw = (MAXW - gap * (n - 1)) / n, ch = 160;
-      const SH = { hr_avg: "Pulso prom.", hr_max: "Pulso máx.", kcal: "Calorías", minutes: "Minutos" };
-      tiles.forEach(([k, ic, l, u], i) => {
-        const cx = X + i * (cw + gap);
-        g.fillStyle = "rgba(255,255,255,0.07)"; g.strokeStyle = "rgba(242,140,58,0.6)"; g.lineWidth = 3;
-        g.beginPath(); g.roundRect(cx, y, cw, ch, 24); g.fill(); g.stroke();
-        g.fillStyle = SOFT; fit(ic + " " + SH[k], "600 {} Figtree", n > 2 ? 28 : 34, cw - 36); g.fillText(ic + " " + SH[k], cx + 18, y + 48);
-        g.fillStyle = "#fff"; fit(String(ws[k]), "700 {} Outfit", n > 2 ? 64 : 80, cw - 36); g.fillText(String(ws[k]), cx + 18, y + 118);
-        g.fillStyle = SOFT; g.font = "500 28px Figtree"; g.fillText(u, cx + 18, y + 148);
-      });
-      y += ch;
-    }
-    // pie
-    g.fillStyle = "rgba(242,140,58,0.8)"; g.fillRect(X, H - 186, 120, 6);
-    g.fillStyle = "#fff"; g.font = "700 56px Outfit"; g.fillText(C.CLUB, X, H - 120);
-    g.fillStyle = SOFT; g.font = "500 36px Figtree"; g.fillText("Mientras otros duermen, tú empiezas el día para ti.", X, H - 66, MAXW);
+    // fondo: verde oscuro con un brillo naranja suave arriba
+    g.fillStyle = GREEN; g.fillRect(0, 0, W, H);
+    const glow = g.createRadialGradient(W * 0.85, 80, 0, W * 0.85, 80, 900); glow.addColorStop(0, "rgba(242,140,58,0.28)"); glow.addColorStop(1, "rgba(242,140,58,0)");
+    g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    // cabecera pequeña: logo + nombre del club
+    const L = 128, ly = 96;
+    if (shareBg) { g.save(); g.beginPath(); g.roundRect(X, ly, L, L, 28); g.clip(); const s0 = shareBg.width * 0.115, s1 = shareBg.width * 0.77; g.drawImage(shareBg, s0, s0, s1, s1, X, ly, L, L); g.restore(); }
+    g.fillStyle = "#fff"; g.font = "700 46px Outfit"; g.fillText(C.CLUB, X + L + 28, ly + 58);
+    const dt = R.parse(d), DOWL = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+    g.fillStyle = SOFT; g.font = "500 32px Figtree"; g.fillText(`${DOWL[dt.getDay()]} ${dt.getDate()} ${R.MON[dt.getMonth()]} · ${R.clsName(d)}`, X + L + 28, ly + 104, MAXW - L - 28);
+    const top0 = ly + L + 70, FOOT = H - 130;
+    const oc = document.createElement("canvas"); oc.width = W; oc.height = H;
+    const endY = body(oc.getContext("2d"), top0 + 120);
+    const shift = Math.max(0, Math.round((FOOT - endY) / 2.2));
+    g.drawImage(oc, 0, shift);
+    // pie pequeño
+    g.fillStyle = SOFT; g.font = "500 32px Figtree"; g.fillText("Mientras otros duermen, tú empiezas el día para ti.", X, H - 70, MAXW);
     return new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.92));
+
+    function body(g, y) {
+    const fit = (txt, font, size, max) => { let s = size; do { g.font = font.replace("{}", s + "px"); s -= 2; } while (g.measureText(txt).width > max && s > 20); };
+    const box = (x, y, w_, h, r, fill, stroke) => { g.beginPath(); g.roundRect(x, y, w_, h, r); g.fillStyle = fill; g.fill(); if (stroke) { g.strokeStyle = stroke; g.lineWidth = 3; g.stroke(); } };
+    g.textBaseline = "alphabetic";
+    // atleta
+    const name = ME.name || "";
+    g.fillStyle = ORANGE; g.font = "700 34px Figtree"; g.letterSpacing = "6px"; g.fillText("ATLETA", X, y - 96); g.letterSpacing = "0px";
+    g.fillStyle = "#fff"; fit(name, "700 {} Outfit", 110, MAXW); g.fillText(name, X, y);
+    if (st > 0) { y += 76; g.fillStyle = "#fff"; g.font = "600 46px Figtree"; g.fillText(`🔥 Racha de ${st} ${st === 1 ? "clase" : "clases"} seguidas`, X, y, MAXW); }
+    // resultado
+    if (hasRes) {
+      y += 50; const h = res.stars ? 230 : 180; box(X - 10, y, MAXW + 20, h, 32, "rgba(242,140,58,0.14)", "rgba(242,140,58,0.7)");
+      g.fillStyle = SOFT; g.font = "600 32px Figtree"; g.fillText("Mi resultado", X + 26, y + 58);
+      g.fillStyle = ORANGE; const sc = scoreText(res); fit(sc, "700 {} Outfit", 84, MAXW - 52); g.fillText(sc, X + 26, y + 146);
+      if (res.stars) { g.font = "500 46px Figtree"; g.fillText("★".repeat(res.stars) + "☆".repeat(5 - res.stars), X + 26, y + 204); }
+      y += h;
+    }
+    // datos del reloj, grandes
+    if (tiles.length) {
+      y += 30; const cols = tiles.length === 1 ? 1 : 2, gap = 24, cw = (MAXW - gap * (cols - 1)) / cols, ch = 200;
+      tiles.forEach(([k, ic, l, u], i) => {
+        const cx = X + (i % cols) * (cw + gap), cy = y + Math.floor(i / cols) * (ch + gap);
+        box(cx, cy, cw, ch, 30, "rgba(255,255,255,0.07)", "rgba(255,255,255,0.14)");
+        g.fillStyle = SOFT; g.font = "600 34px Figtree"; g.fillText(ic + " " + l, cx + 30, cy + 58, cw - 50);
+        g.fillStyle = "#fff"; g.font = "700 104px Outfit"; const v = String(ws[k]); g.fillText(v, cx + 30, cy + 168);
+        const vw = g.measureText(v).width; g.fillStyle = SOFT; g.font = "500 38px Figtree"; g.fillText(u, cx + 44 + vw, cy + 166);
+      });
+      y += Math.ceil(tiles.length / cols) * (ch + gap) - gap;
+    }
+    // workout
+    const all = (w && w.items || []).filter(i => i && i[0]);
+    y += hasRes || tiles.length ? 34 : 64;
+    const head = 128, lhMax = 66, room = FOOT - 40 - y - head - 30;
+    let n = Math.max(0, Math.min(all.length, Math.floor(room / 54)));
+    const more = all.length - n; if (more > 0 && n > 0) n = Math.max(0, Math.floor((room - 44) / 54));
+    const lh = n ? Math.max(54, Math.min(lhMax, Math.floor((room - (all.length - n > 0 ? 44 : 0)) / n))) : 0;
+    const bh = head + n * lh + (all.length - n > 0 ? 44 : 0) + 30;
+    box(X - 10, y, MAXW + 20, bh, 32, "rgba(255,255,255,0.05)");
+    g.fillStyle = ORANGE; g.font = "700 30px Figtree"; g.letterSpacing = "5px"; g.fillText("WORKOUT", X + 26, y + 52); g.letterSpacing = "0px";
+    const title = (w && w.title) || R.clsName(d); g.fillStyle = "#fff"; fit(title, "700 {} Outfit", 58, MAXW - 52); g.fillText(title, X + 26, y + 112);
+    let iy = y + head;
+    for (const [a, b] of all.slice(0, n)) {
+      iy += lh; g.font = "500 38px Figtree"; const bw = b ? g.measureText(b).width : 0;
+      g.fillStyle = ORANGE; g.fillText(b || "", X + MAXW - 26 - bw, iy - 8);
+      g.fillStyle = "#e9ede9"; fit(a, "500 {} Figtree", 38, MAXW - 80 - bw); g.fillText(a, X + 26, iy - 8);
+    }
+    if (all.length - n > 0) { iy += 44; g.fillStyle = SOFT; g.font = "500 32px Figtree"; g.fillText(`+ ${all.length - n} más`, X + 26, iy - 8); }
+    return y + bh;
+    }
   }
   async function openShare(d) {
     let blob; try { blob = await makeShareImage(d); } catch (e) { return toast("No se pudo crear la imagen", true); }
