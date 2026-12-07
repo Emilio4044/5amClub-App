@@ -184,9 +184,6 @@ window.makeDemoApi = function () {
     async saveEmergency(userId, name, phone) { const L = (D().emergency = (D().emergency || []).filter(x => x.user_id !== userId)); if (name || phone) L.push({ user_id: userId, name, phone }); save(); },
     async clubBirthdays() { return D().birthdays.filter(b => b.public || isCoach()).map(b => ({ user_id: b.user_id, month: +b.bday.slice(5, 7), day: +b.bday.slice(8, 10) })); },
 
-    async videos() { const d = D(); if (!d.videos) { d.videos = [{ label: "Fondos en banco", url: "https://www.youtube.com/watch?v=V1K9BFx9OeM" }, { label: "Burpees", url: "https://www.youtube.com/watch?v=ON3ZKhn-T0Q" }, { label: "Sentadillas con salto", url: "https://www.youtube.com/watch?v=-kbKBjUU-1A" }, { label: "Mountain climbers", url: "https://www.youtube.com/watch?v=XWlDAy4_Dvw" }, { label: "Plancha", url: "https://www.youtube.com/watch?v=nmX0DysvqcQ" }]; save(); } return clone(d.videos); },
-    async saveVideo(label, url) { const L = D().videos || (D().videos = []), i = L.findIndex(v => v.label === label); if (i >= 0) L[i].url = url; else L.push({ label, url }); save(); },
-    async deleteVideo(label) { D().videos = (D().videos || []).filter(v => v.label !== label); save(); },
     async settings() { return clone(D().settings); },
     async saveSettings(s) { Object.assign(D().settings, s); save(); }
   };

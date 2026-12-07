@@ -62,11 +62,10 @@
       api.events(), api.settings(), api.clubBirthdays(), api.measurements(), api.myBirthday(),
       coach ? api.allBirthdays() : Promise.resolve([]),
       api.emergencyContacts().catch(e => { console.warn(e); return null; }),
-      api.myResults(R.add(t, -400), t), api.watchStats(R.add(t, -400), t).catch(e => { console.warn(e); return null; }),
-      api.videos().catch(e => { console.warn(e); return null; })
+      api.myResults(R.add(t, -400), t), api.watchStats(R.add(t, -400), t).catch(e => { console.warn(e); return null; })
     ]);
-    const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch, videos] = q;
-    D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch, videos };
+    const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch] = q;
+    D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch };
     const me = profiles.find(p => p.id === ME.id); if (me) ME = me;
   }
 
@@ -156,18 +155,8 @@
     return `<label>Rondas completas<input id="fR" type="number" inputmode="numeric" min="0" max="40" value="5" required></label><label>Reps extra<input id="fP" type="number" inputmode="numeric" min="0" max="200" value="0"></label>`;
   };
   // Calentamiento y workout siempre por separado
-  // ---------- Videos de ejercicios (links de YouTube) ----------
-  const vkey = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean).map(w => w.length > 3 ? w.replace(/(es|s)$/, "") : w).join(" ");
-  const videoFor = name => {
-    const k = " " + vkey(name) + " "; let best = null;
-    for (const v of D.videos || []) { const vk = vkey(v.label); if (vk && k.includes(" " + vk + " ") && (!best || vk.length > vkey(best.label).length)) best = v; }
-    return best;
-  };
-  const ytSearch = name => "https://www.youtube.com/results?search_query=" + encodeURIComponent(name + " técnica correcta");
-  const vidLink = name => { const v = videoFor(name);
-    return v ? `<a class="vid" href="${esc(v.url)}" target="_blank" rel="noopener">▶ Video</a>` : `<a class="vid mute" href="${ytSearch(name)}" target="_blank" rel="noopener">Buscar</a>`; };
   const wodBody = w => `${w.note ? `<div class="warmup"><p class="eyebrow m0">🔥 Calentamiento</p><p class="m0">${esc(w.note).replace(/\n/g, "<br>")}</p></div>` : ""}
-    ${(w.items || []).length ? `${w.note ? '<p class="eyebrow m0 wodlbl">💪 Workout</p>' : ""}<ul class="plain wod">${w.items.map(([a, b]) => `<li><span class="ex">${esc(a)}${D.videos ? vidLink(a) : ""}</span><span>${esc(b)}</span></li>`).join("")}</ul>` : ""}`;
+    ${(w.items || []).length ? `${w.note ? '<p class="eyebrow m0 wodlbl">💪 Workout</p>' : ""}<ul class="plain wod">${w.items.map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join("")}</ul>` : ""}`;
   const stars = n => `<span class="stars">${"★".repeat(n || 0)}${"☆".repeat(5 - (n || 0))}</span>`;
 
   // ---------- Datos del reloj ----------
@@ -632,18 +621,7 @@
       <label>Calentamiento (los miembros lo ven aparte del workout)<textarea id="wN" rows="2" maxlength="300" placeholder="ej. 3 rondas: 10 abdominales, 20 jumping jacks">${esc(w.note)}</textarea></label>
       <label>Ejercicios (uno por línea: ejercicio, reps)<textarea id="wI" rows="5" placeholder="Sentadillas, 15&#10;Lagartijas, 10">${esc((w.items || []).map(i => i.filter(Boolean).join(", ")).join("\n"))}</textarea></label>
       <label>Visible para los miembros desde (hora del ${R.fmtD(d)})<input id="wVis" type="time" value="${w.visible_at ? wodHM(w) : WOD_HM}"></label>
-      <button class="btn" type="submit">Guardar entrenamiento</button><p class="sub m0">${w.class_date ? wodStatus(w) : "Puedes guardarlo antes: los miembros lo ven en “Hoy” a partir de la hora indicada. Deja la hora vacía para mostrarlo de inmediato."}</p></form></div>
-    ${videoCard(w)}`;
-  };
-  const videoCard = w => {
-    if (D.videos === null) return `<div class="card"><h2>🎬 Videos de ejercicios</h2><p class="sub m0">Para activar los videos, ejecuta <b>10_videos.sql</b> en Supabase.</p></div>`;
-    const names = [...new Set((w.items || []).map(i => i[0]).filter(Boolean))], used = new Set(names.map(n => (videoFor(n) || {}).label));
-    const rest = (D.videos || []).filter(v => !used.has(v.label)).sort((a, b) => a.label.localeCompare(b.label));
-    return `<div class="card"><h2>🎬 Videos de ejercicios</h2><p class="sub m0">Pega el link de YouTube de cada ejercicio. Se guarda una vez y aparece en todos los workouts con ese ejercicio. Los miembros ven “▶ Video” junto al ejercicio.</p>
-      ${names.length ? `<form id="vidForm" class="col">${names.map((n, i) => { const v = videoFor(n);
-        return `<label>${esc(n)}${v && vkey(v.label) !== vkey(n) ? ` <span class="meta">(usa el video de “${esc(v.label)}”)</span>` : ""}<div class="row"><input data-label="${esc(v ? v.label : n)}" data-orig="${esc(v ? v.url : "")}" type="url" inputmode="url" placeholder="https://youtu.be/…" value="${esc(v ? v.url : "")}"><a class="btn ghost sm" href="${v ? esc(v.url) : ytSearch(n)}" target="_blank" rel="noopener">${v ? "Ver" : "Buscar"}</a></div></label>`; }).join("")}
-        <button class="btn" type="submit">Guardar videos</button></form>` : '<p class="meta m0">Primero escribe los ejercicios del workout.</p>'}
-      ${rest.length ? `<details><summary class="meta">Otros videos guardados (${rest.length})</summary><ul class="plain">${rest.map(v => `<li><span class="grow">${esc(v.label)}</span><a class="btn ghost sm" href="${esc(v.url)}" target="_blank" rel="noopener">Ver</a><button class="btn ghost sm" data-act="vidDel" data-v="${esc(v.label)}">Borrar</button></li>`).join("")}</ul></details>` : ""}</div>`;
+      <button class="btn" type="submit">Guardar entrenamiento</button><p class="sub m0">${w.class_date ? wodStatus(w) : "Puedes guardarlo antes: los miembros lo ven en “Hoy” a partir de la hora indicada. Deja la hora vacía para mostrarlo de inmediato."}</p></form></div>`;
   };
 
   A.pagos = () => {
@@ -864,7 +842,6 @@
       case "pf": ui.pf = v; return render();
       case "bm": ui.bm = v; return render();
       case "cday": ui.cday = v; return render();
-      case "vidDel": return act(() => api.deleteVideo(v), "Video borrado");
       case "hAll": ui.hAll = v === "1"; return render();
       case "wsEdit": ui.wsEdit = d; return render();
       case "share": return openShare(d);
@@ -969,12 +946,6 @@
         return act(async () => { const blob = file ? await resizeImage(file, api.mode === "demo" ? 800 : 1280) : null; await api.addPost(text, blob); }, "Publicado"); }
       case "qForm": return act(() => api.ask(val("qIn")), "Pregunta enviada");
       case "chatForm": { const body = val("chatIn"); return act(() => api.sendMessage(f.dataset.member, body), "Mensaje enviado ✓"); }
-      case "vidForm": {
-        const ch = [...f.querySelectorAll("input[data-label]")].map(i => ({ label: i.dataset.label, url: i.value.trim(), orig: i.dataset.orig })).filter(x => x.url !== x.orig);
-        if (ch.some(x => x.url && !/^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(x.url))) return toast("Usa un link de YouTube (https://youtube.com/… o https://youtu.be/…)", true);
-        if (!ch.length) return toast("No hay cambios");
-        return act(async () => { for (const x of ch) { if (x.url) await api.saveVideo(x.label, x.url); else if (x.orig) await api.deleteVideo(x.label); } }, "Videos guardados");
-      }
       case "wodForm": {
         const items = val("wI").split("\n").map(l => l.trim()).filter(Boolean).map(l => { const i = l.lastIndexOf(","); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l, ""]; });
         const vis = wodVisAt(f.dataset.d, val("wVis"));
