@@ -339,6 +339,10 @@
   }
   // Hacer el workout fuera (con video): no ocupa lugar en la clase
   const remoteOn = () => D.bookingsRemote !== false;
+  // Plazo para mandar el video: hasta las 22:00 del día siguiente a la clase
+  const vidDeadline = d => new Date(R.add(d, 1) + "T22:00:00-06:00");
+  const vidDeadlineTxt = d => R.fmtD(R.add(d, 1)) + ", 22:00";
+  const vidOpen = d => new Date() < vidDeadline(d);
   const waVideo = d => `https://wa.me/${C.PHONE_WA}?text=${encodeURIComponent(`Hola ${C.COACH}, hice el workout del ${R.fmtD(d)} fuera de clase. Aquí va mi video 💪`)}`;
   function bookBtn(d, small) {
     const r = bk(d), inL = r.list.includes(ME.id), inW = r.wait.includes(ME.id), inR = (r.remote || []).includes(ME.id), full = r.list.length >= R.CUPO, ok = R.canChange(d);
@@ -370,6 +374,7 @@
     const wk = myCheckins().filter(d => d >= R.weekStart(t)).length;
     return `<div><p class="eyebrow">${R.DOW[R.parse(t).getDay()]} ${R.fmt(t)}</p><h1>Buenos días, ${esc((ME.name || "").split(" ")[0])}</h1></div>
     ${payDue() ? payBanner() : ""}
+    ${D.mine.filter(b => b.status === "remote" && b.checked_in == null && b.class_date <= t && b.class_date !== tm && vidOpen(b.class_date)).map(b => `<div class="card accent"><h2>📹 Manda tu video</h2><p class="sub m0">Hiciste el workout del ${R.fmtD(b.class_date)} fuera. Mándale tu video a ${esc(C.COACH)} para que cuente: mismos puntos y tu racha sigue.</p><p class="deadline m0">⏰ Tienes hasta el <b>${vidDeadlineTxt(b.class_date)}</b>.</p><a class="btn" href="${waVideo(b.class_date)}" target="_blank" rel="noopener">📹 Mandar video a ${esc(C.COACH)}</a></div>`).join("")}
     <div class="card welcome"><h2>¡Qué gusto que estés aquí! 🌅</h2><p class="m0">Esta es la app de nuestra comunidad: reserva tu clase, mira el entrenamiento del día, sigue tu racha y entérate de los eventos. ¡Nos vemos en clase!</p></div>
     ${(() => { const L = unreadIn(ME.id); return L.length ? `<div class="card accent"><h2>💬 ${L.length > 1 ? L.length + " mensajes nuevos" : "Mensaje nuevo"} de ${esc(C.COACH)}</h2><p class="m0">${esc(L[L.length - 1].body.slice(0, 140))}${L[L.length - 1].body.length > 140 ? "…" : ""}</p><button class="btn" data-act="goChat">Ver y responder</button></div>` : ""; })()}
     ${(() => { if (isCoach()) return ""; const needEm = D.emergency && !emOf(ME.id), needBd = !D.myBd;
@@ -379,7 +384,7 @@
     <div class="card"><div class="row between"><div><p class="eyebrow">Próxima clase · ${R.fmtD(tm)} · ${R.HOURS}</p><h2>${R.clsName(tm)} · ${inL ? "tienes lugar" : inW ? "estás en espera" : (r.remote || []).includes(ME.id) ? "lo haces fuera 📹" : "no has reservado"}</h2></div><span class="pill ${inL ? "ok" : inW ? "warn" : "mute"}">${r.list.length}/${R.CUPO}</span></div>
       ${coachLine(tm)}
       <p class="eyebrow m0">Quién viene</p>${whoHTML(r.list)}
-      ${(r.remote || []).includes(ME.id) ? `<p class="sub m0">Haz el workout donde estés y mándale tu video a ${esc(C.COACH)} por WhatsApp. Cuando lo vea, cuenta como si hubieras venido: mismos puntos y tu racha sigue. No ocupas lugar en la clase.</p>` : ""}
+      ${(r.remote || []).includes(ME.id) ? `<p class="sub m0">Haz el workout donde estés y mándale tu video a ${esc(C.COACH)} por WhatsApp. Cuando lo vea, cuenta como si hubieras venido: mismos puntos y tu racha sigue. No ocupas lugar en la clase.</p><p class="deadline m0">⏰ Tienes hasta el <b>${vidDeadlineTxt(tm)}</b> para mandar tu video.</p>` : ""}
       ${bookBtn(tm)}</div>
     <div class="card"><div class="row between"><div><p class="eyebrow">${wd === t ? "Entrenamiento de hoy" : "Entrenamiento · " + R.fmtD(wd)}</p><h2>${esc(w && w.title || "Pronto se publica el entrenamiento")}</h2></div></div>${coachOf(wd) && wd !== tm ? coachLine(wd) : ""}
       ${w ? `<p class="meta m0">${WT[w.type] || ""}${w.type === "time" && w.cap ? " · time cap " + w.cap + " min" : ""}</p>${wodBody(w)}` : ""}</div>
@@ -413,7 +418,7 @@
         <div class="bar mt6"><i style="width:${Math.min(100, r.list.length / R.CUPO * 100)}%"></i></div>
         <details><summary>Quién viene (${r.list.length})</summary>${whoHTML(r.list)}</details></div>${bookBtn(d, true)}</div>`;
     }).join("")}</div>
-    <p class="sub">Si se libera un lugar, el primero en la lista de espera entra automáticamente.${remoteOn() ? ` ¿No puedes venir? Toca <b>📹 Lo hago fuera</b>, haz el workout donde estés y mándale tu video a ${esc(C.COACH)}: mismos puntos, tu racha sigue y no ocupas lugar.` : ""}</p>
+    <p class="sub">Si se libera un lugar, el primero en la lista de espera entra automáticamente.${remoteOn() ? ` ¿No puedes venir? Toca <b>📹 Lo hago fuera</b>, haz el workout donde estés y mándale tu video a ${esc(C.COACH)} a más tardar el día siguiente a las 22:00: mismos puntos, tu racha sigue y no ocupas lugar.` : ""}</p>
     <div class="card"><h2>Tus clases este mes</h2><span class="big">${mine}</span></div>`;
   };
 
@@ -630,7 +635,7 @@
         return `<li class="wrap${b.status === "remote" ? " rem" : ""}">${av(b.user_id)}<div class="grow"><div class="name">${esc(nameOf(b.user_id))}</div><div class="meta"><span class="pill ${ps.k}">${ps.l}</span>${b.status === "remote" ? ' <span class="pill acc">📹 Fuera · video</span>' : ""}</div></div>
         <div class="row"><button class="btn sm ${b.checked_in === true ? "" : "ghost"}" data-act="ci" data-id="${b.user_id}" data-v="1" aria-pressed="${b.checked_in === true}">${b.status === "remote" ? "Video ✓" : "Llegó"}</button><button class="btn sm ghost ${b.checked_in === false ? "badbtn" : ""}" data-act="ci" data-id="${b.user_id}" data-v="0" aria-pressed="${b.checked_in === false}">${b.status === "remote" ? "Sin video" : "No llegó"}</button></div></li>`; }).join("") || '<li class="empty">Nadie ha reservado.</li>'}</ul>
       ${r.wait.length ? `<p class="eyebrow m0">Lista de espera</p>${r.wait.map((id, i) => `<div class="meta">${i + 1}. ${esc(nameOf(id))}</div>`).join("")}` : ""}
-      <p class="sub m0">Llegó suma 10 puntos; reservar y no llegar resta 5. 📹 Fuera: quien hace el workout en otro lado y te manda video; “Video ✓” cuenta igual que “Llegó” (no ocupa lugar en la clase).</p></div>
+      <p class="sub m0">Llegó suma 10 puntos; reservar y no llegar resta 5. 📹 Fuera: quien hace el workout en otro lado y te manda video; “Video ✓” cuenta igual que “Llegó” (no ocupa lugar en la clase). Los miembros ven que tienen hasta las 22:00 del día siguiente para mandarlo.</p></div>
     <div class="card"><h2>Entrenamiento del ${R.fmtD(d)}</h2><form id="wodForm" class="col" data-d="${d}">
       <label>Formato<input id="wT" value="${esc(w.title)}" maxlength="60" placeholder="ej. AMRAP 20 min"></label>
       <label>Tipo de resultado<select id="wTy">${Object.entries(WT).map(([k, v]) => `<option value="${k}" ${w.type === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
