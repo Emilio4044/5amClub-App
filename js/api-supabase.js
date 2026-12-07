@@ -124,6 +124,9 @@ window.makeSupabaseApi = function (C) {
     },
 
     // ---------- Club ----------
+    async videos() { return ok(await sb.from("exercise_videos").select("label,url")); },
+    async saveVideo(label, url) { ok(await sb.from("exercise_videos").upsert({ label, url, updated_at: new Date().toISOString() }, { onConflict: "label" })); },
+    async deleteVideo(label) { ok(await sb.from("exercise_videos").delete().eq("label", label)); },
     async settings() { const r = ok(await sb.from("club_config").select("goal").maybeSingle()); return r || { goal: 120 }; },
     async saveSettings(s) { ok(await sb.from("club_config").update(s).eq("id", 1)); }
   };

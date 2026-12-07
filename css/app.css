@@ -203,3 +203,8 @@ ul.plain.hist>li{display:block;padding:0}
 /* calentamiento separado del workout */
 .warmup{background:var(--soft);border:1px dashed var(--line);border-radius:14px;padding:10px 14px;margin:8px 0 4px}
 .wodlbl{margin-top:10px}
+
+/* videos de ejercicios */
+.wod .ex{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+a.vid{font:600 13px var(--body);padding:3px 10px;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;white-space:nowrap}
+a.vid.mute{background:transparent;color:var(--muted);border:1px solid var(--line)}

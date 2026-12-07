@@ -422,3 +422,24 @@ drop policy if exists ws_own on public.watch_stats;
 create policy ws_own on public.watch_stats for all
   using (user_id = auth.uid()) with check (user_id = auth.uid() and public.is_member());
 grant select, insert, update, delete on public.watch_stats to authenticated;
+
+-- ---------- Videos de ejercicios (paso 10) ----------
+create table if not exists public.exercise_videos (
+  label text primary key,
+  url text not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.exercise_videos enable row level security;
+drop policy if exists ev_read on public.exercise_videos;
+create policy ev_read on public.exercise_videos for select using (public.is_member() or public.is_coach());
+drop policy if exists ev_coach on public.exercise_videos;
+create policy ev_coach on public.exercise_videos for all using (public.is_coach()) with check (public.is_coach());
+grant select, insert, update, delete on public.exercise_videos to authenticated;
+
+insert into public.exercise_videos (label, url) values
+  ('Fondos en banco', 'https://www.youtube.com/watch?v=V1K9BFx9OeM'),
+  ('Burpees', 'https://www.youtube.com/watch?v=ON3ZKhn-T0Q'),
+  ('Sentadillas con salto', 'https://www.youtube.com/watch?v=-kbKBjUU-1A'),
+  ('Mountain climbers', 'https://www.youtube.com/watch?v=XWlDAy4_Dvw'),
+  ('Plancha', 'https://www.youtube.com/watch?v=nmX0DysvqcQ')
+on conflict (label) do nothing;
