@@ -184,6 +184,8 @@ window.makeDemoApi = function () {
     async saveEmergency(userId, name, phone) { const L = (D().emergency = (D().emergency || []).filter(x => x.user_id !== userId)); if (name || phone) L.push({ user_id: userId, name, phone }); save(); },
     async clubBirthdays() { return D().birthdays.filter(b => b.public || isCoach()).map(b => ({ user_id: b.user_id, month: +b.bday.slice(5, 7), day: +b.bday.slice(8, 10) })); },
 
+    async classCoaches(from, to) { return clone((D().coaches || []).filter(c => c.class_date >= from && c.class_date <= to)); },
+    async setClassCoach(d, name) { const L = (D().coaches || []).filter(c => c.class_date !== d); if (name) L.push({ class_date: d, name }); D().coaches = L; save(); },
     async settings() { return clone(D().settings); },
     async saveSettings(s) { Object.assign(D().settings, s); save(); }
   };

@@ -124,6 +124,8 @@ window.makeSupabaseApi = function (C) {
     },
 
     // ---------- Club ----------
+    async classCoaches(from, to) { return ok(await sb.from("class_coaches").select("class_date,name").gte("class_date", from).lte("class_date", to)); },
+    async setClassCoach(d, name) { if (name) ok(await sb.from("class_coaches").upsert({ class_date: d, name, updated_at: new Date().toISOString() })); else ok(await sb.from("class_coaches").delete().eq("class_date", d)); },
     async settings() { const r = ok(await sb.from("club_config").select("goal").maybeSingle()); return r || { goal: 120 }; },
     async saveSettings(s) { ok(await sb.from("club_config").update(s).eq("id", 1)); }
   };

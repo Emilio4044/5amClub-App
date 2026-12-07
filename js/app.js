@@ -62,10 +62,11 @@
       api.events(), api.settings(), api.clubBirthdays(), api.measurements(), api.myBirthday(),
       coach ? api.allBirthdays() : Promise.resolve([]),
       api.emergencyContacts().catch(e => { console.warn(e); return null; }),
-      api.myResults(R.add(t, -400), t), api.watchStats(R.add(t, -400), t).catch(e => { console.warn(e); return null; })
+      api.myResults(R.add(t, -400), t), api.watchStats(R.add(t, -400), t).catch(e => { console.warn(e); return null; }),
+      api.classCoaches(R.add(t, -400), to).catch(e => { console.warn(e); return null; })
     ]);
-    const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch] = q;
-    D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch };
+    const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch, coaches] = q;
+    D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch, coaches };
     const me = profiles.find(p => p.id === ME.id); if (me) ME = me;
   }
 
@@ -155,6 +156,10 @@
     return `<label>Rondas completas<input id="fR" type="number" inputmode="numeric" min="0" max="40" value="5" required></label><label>Reps extra<input id="fP" type="number" inputmode="numeric" min="0" max="200" value="0"></label>`;
   };
   // Calentamiento y workout siempre por separado
+  // ---------- Coach de cada clase (invitado o el coach principal) ----------
+  const coachOf = d => { const c = (D.coaches || []).find(x => x.class_date === d); return c ? c.name : null; };
+  const coachName = d => coachOf(d) || C.COACH;
+  const coachLine = d => coachOf(d) ? `<p class="coachby m0">👋 Esta clase la da <b>${esc(coachOf(d))}</b></p>` : "";
   const wodBody = w => `${w.note ? `<div class="warmup"><p class="eyebrow m0">🔥 Calentamiento</p><p class="m0">${esc(w.note).replace(/\n/g, "<br>")}</p></div>` : ""}
     ${(w.items || []).length ? `${w.note ? '<p class="eyebrow m0 wodlbl">💪 Workout</p>' : ""}<ul class="plain wod">${w.items.map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join("")}</ul>` : ""}`;
   const stars = n => `<span class="stars">${"★".repeat(n || 0)}${"☆".repeat(5 - (n || 0))}</span>`;
@@ -199,7 +204,7 @@
     if (shareBg) { g.save(); g.beginPath(); g.roundRect(X, ly, L, L, 28); g.clip(); const s0 = shareBg.width * 0.115, s1 = shareBg.width * 0.77; g.drawImage(shareBg, s0, s0, s1, s1, X, ly, L, L); g.restore(); }
     g.fillStyle = "#fff"; g.font = "700 46px Outfit"; g.fillText(C.CLUB, X + L + 28, ly + 58);
     const dt = R.parse(d), DOWL = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
-    g.fillStyle = SOFT; g.font = "500 32px Figtree"; g.fillText(`${DOWL[dt.getDay()]} ${dt.getDate()} ${R.MON[dt.getMonth()]} · ${R.clsName(d)}`, X + L + 28, ly + 104, MAXW - L - 28);
+    g.fillStyle = SOFT; g.font = "500 32px Figtree"; g.fillText(`${DOWL[dt.getDay()]} ${dt.getDate()} ${R.MON[dt.getMonth()]} · ${R.clsName(d)} · Coach ${coachName(d)}`, X + L + 28, ly + 104, MAXW - L - 28);
     const top0 = ly + L + 70, FOOT = H - 130;
     let oc = document.createElement("canvas"); oc.width = W; oc.height = H;
     let r = body(oc.getContext("2d"), top0 + 120, false);
@@ -365,9 +370,10 @@
       const what = [needBd ? "tu cumpleaños" : "", needEm ? "tu contacto de emergencia" : ""].filter(Boolean).join(" y ");
       return `<div class="card accent"><h2>Completa tu perfil</h2><p class="sub m0">Agrega ${what}. ${needBd ? esc(C.COACH) + " quiere felicitarte en tu día. " : ""}${needEm ? "Así sabemos a quién llamar si te pasa algo en clase. " : ""}Solo lo ve ${esc(C.COACH)}.</p><button class="btn" data-act="${needBd ? "goBd" : "goEm"}">Completar ahora</button></div>`; })()}
     <div class="card"><div class="row between"><div><p class="eyebrow">Próxima clase · ${R.fmtD(tm)} · ${R.HOURS}</p><h2>${R.clsName(tm)} · ${inL ? "tienes lugar" : inW ? "estás en espera" : "no has reservado"}</h2></div><span class="pill ${inL ? "ok" : inW ? "warn" : "mute"}">${r.list.length}/${R.CUPO}</span></div>
+      ${coachLine(tm)}
       <p class="eyebrow m0">Quién viene</p>${whoHTML(r.list)}
       ${bookBtn(tm)}</div>
-    <div class="card"><div class="row between"><div><p class="eyebrow">${wd === t ? "Entrenamiento de hoy" : "Entrenamiento · " + R.fmtD(wd)}</p><h2>${esc(w && w.title || "Pronto se publica el entrenamiento")}</h2></div></div>
+    <div class="card"><div class="row between"><div><p class="eyebrow">${wd === t ? "Entrenamiento de hoy" : "Entrenamiento · " + R.fmtD(wd)}</p><h2>${esc(w && w.title || "Pronto se publica el entrenamiento")}</h2></div></div>${coachOf(wd) && wd !== tm ? coachLine(wd) : ""}
       ${w ? `<p class="meta m0">${WT[w.type] || ""}${w.type === "time" && w.cap ? " · time cap " + w.cap + " min" : ""}</p>${wodBody(w)}` : ""}</div>
     ${showRes ? `<div class="card"><h2>${mine ? "Tu resultado de hoy" : "Registra lo que hiciste"}</h2>
       ${mine ? `<span class="big">${esc(scoreText(mine))}</span><p class="sub">Tu calificación: ${stars(mine.stars)} · +5 puntos</p><button class="btn ghost" data-act="resDel" data-d="${t}">Corregir resultado</button>`
@@ -394,7 +400,7 @@
     <div class="card g0">${days.map(d => {
       const r = bk(d), dt = R.parse(d), grace = !isCoach() && m && m.paid_until && d > m.paid_until && d <= ge, lock = !isCoach() && (!m || !ge || d > ge);
       return `<div class="day"><div class="date"><span>${R.DOW[dt.getDay()]}</span><b>${dt.getDate()}</b></div>
-        <div class="grow"><div class="name">${R.clsName(d)} · ${R.HOURS}${grace ? ' <span class="pill warn">Cortesía</span>' : lock ? ' <span class="pill bad">Requiere pago</span>' : ""}</div>
+        <div class="grow"><div class="name">${R.clsName(d)} · ${R.HOURS}${coachOf(d) ? ` <span class="pill acc">con ${esc(coachOf(d))}</span>` : ""}${grace ? ' <span class="pill warn">Cortesía</span>' : lock ? ' <span class="pill bad">Requiere pago</span>' : ""}</div>
         <div class="meta">${r.list.length}/${R.CUPO} lugares${r.wait.length ? " · " + r.wait.length + " en espera" : ""}</div>
         <div class="bar mt6"><i style="width:${Math.min(100, r.list.length / R.CUPO * 100)}%"></i></div>
         <details><summary>Quién viene (${r.list.length})</summary>${whoHTML(r.list)}</details></div>${bookBtn(d, true)}</div>`;
@@ -573,7 +579,7 @@
     <div class="seg"><button data-act="hAll" data-v="0" aria-pressed="${!ui.hAll}">Los que hice</button><button data-act="hAll" data-v="1" aria-pressed="${!!ui.hAll}">Todos los del club</button></div>
     <div class="card g0"><ul class="plain hist">${days.map(d => { const w = wodOf(d), r = res.get(d), ws = watchOf(d), dt = R.parse(d);
       return `<li><details><summary><div class="date"><span>${R.DOW[dt.getDay()]}</span><b>${dt.getDate()}</b><span>${R.MON[dt.getMonth()]}</span></div>
-        <div class="grow"><div class="name">${esc(w.title || R.clsName(d))}</div><div class="meta">${R.clsName(d)}${did(d) ? ' · <span class="pill ok">✓ Lo hiciste</span>' : ""}</div>
+        <div class="grow"><div class="name">${esc(w.title || R.clsName(d))}</div><div class="meta">${R.clsName(d)}${coachOf(d) ? " · con " + esc(coachOf(d)) : ""}${did(d) ? ' · <span class="pill ok">✓ Lo hiciste</span>' : ""}</div>
         ${r && r.type !== "none" ? `<div class="meta">Tu resultado: <b>${esc(scoreText(r))}</b>${r.stars ? " · " + stars(r.stars) : ""}</div>` : ""}</div></summary>
         <div class="histbody">${wodBody(w)}
         ${ws ? wsTiles(ws) : ""}${did(d) ? `<button class="btn insta sm" data-act="share" data-d="${d}">📸 Compartir en Instagram</button>` : ""}</div></details></li>`; }).join("") || `<li class="empty">${ui.hAll ? "Aún no hay workouts publicados." : "Aquí aparecen los workouts a los que vengas."}</li>`}</ul></div>`;
@@ -607,6 +613,9 @@
     return `${bd.length ? `<div class="card"><h2>🎂 Cumpleaños esta semana</h2><ul class="plain">${bd.map(b => `<li>${av(b.user_id)}<div class="grow"><div class="name">${esc(nameOf(b.user_id))}</div><div class="meta">${b.day} ${R.MON[b.month - 1]} · cumple ${new Date().getFullYear() + (b.month - 1 < new Date().getMonth() ? 1 : 0) - b.year} · ${bdWhen(b.days)}</div></div><button class="btn ghost sm" data-act="copy" data-v="${esc("¡Feliz cumpleaños, " + first(b.user_id) + "! 🎂 Todo el " + C.CLUB + " te desea un día increíble.")}">Copiar felicitación</button></li>`).join("")}</ul></div>` : ""}
     <div class="seg">${opts.map(x => `<button data-act="cday" data-v="${x}" aria-pressed="${x === d}">${R.DOW[R.parse(x).getDay()]} ${R.parse(x).getDate()}</button>`).join("")}</div>
     <div><p class="eyebrow">${R.fmtD(d)} · ${R.HOURS} am</p><h1>${d === R.nextClass() ? "Próxima clase" : d < t ? "Clase pasada" : "Clase"} · ${R.clsName(d)}</h1></div>
+    ${D.coaches === null ? `<div class="card"><h2>👋 Coach de esta clase</h2><p class="sub m0">Para indicar otro coach, ejecuta <b>10_coach_invitado.sql</b> en Supabase.</p></div>`
+      : `<div class="card"><h2>👋 Coach de esta clase</h2><form id="ccForm" class="row" data-d="${d}"><input id="ccN" maxlength="40" placeholder="${esc(C.COACH)} (tú)" value="${esc(coachOf(d) || "")}" aria-label="Nombre del coach"><button class="btn sm" type="submit">Guardar</button></form>
+      <p class="sub m0">${coachOf(d) ? `Los miembros ven: “Esta clase la da ${esc(coachOf(d))}”. Borra el nombre y guarda para volver a ser tú.` : "Si otra persona da la clase (ej. Lisa), escribe su nombre. Vacío = la das tú."}</p></div>`}
     <div class="kpis"><div class="kpi"><p class="eyebrow">Confirmados</p><span class="big">${r.list.length}/${R.CUPO}</span></div><div class="kpi"><p class="eyebrow">En espera</p><span class="big">${r.wait.length}</span></div></div>
     <div class="card"><div class="row between"><h2>Pasar lista</h2><span class="meta">${came} llegaron</span></div>
       <ul class="plain">${r.rows.filter(b => b.status === "booked").map(b => { const ps = payOf(b.user_id);
@@ -946,6 +955,7 @@
         return act(async () => { const blob = file ? await resizeImage(file, api.mode === "demo" ? 800 : 1280) : null; await api.addPost(text, blob); }, "Publicado"); }
       case "qForm": return act(() => api.ask(val("qIn")), "Pregunta enviada");
       case "chatForm": { const body = val("chatIn"); return act(() => api.sendMessage(f.dataset.member, body), "Mensaje enviado ✓"); }
+      case "ccForm": { const n = val("ccN"); return act(() => api.setClassCoach(f.dataset.d, n && n.toLowerCase() !== C.COACH.toLowerCase() ? n : null), n ? "Coach guardado: " + n : "Coach: " + C.COACH); }
       case "wodForm": {
         const items = val("wI").split("\n").map(l => l.trim()).filter(Boolean).map(l => { const i = l.lastIndexOf(","); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l, ""]; });
         const vis = wodVisAt(f.dataset.d, val("wVis"));

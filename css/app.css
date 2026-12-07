@@ -203,3 +203,6 @@ ul.plain.hist>li{display:block;padding:0}
 /* calentamiento separado del workout */
 .warmup{background:var(--soft);border:1px dashed var(--line);border-radius:14px;padding:10px 14px;margin:8px 0 4px}
 .wodlbl{margin-top:10px}
+
+/* coach invitado */
+.coachby{background:var(--accent-soft);color:var(--ink);border-radius:12px;padding:8px 12px;margin-top:4px}
