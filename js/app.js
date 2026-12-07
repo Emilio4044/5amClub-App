@@ -72,7 +72,7 @@
 
   const bk = d => {
     const L = D.bookings.filter(b => b.class_date === d);
-    return { list: L.filter(b => b.status === "booked").map(b => b.user_id), wait: L.filter(b => b.status === "wait").sort((a, b) => a.created_at.localeCompare(b.created_at)).map(b => b.user_id), rows: L };
+    return { list: L.filter(b => b.status === "booked").map(b => b.user_id), remote: L.filter(b => b.status === "remote").map(b => b.user_id), wait: L.filter(b => b.status === "wait").sort((a, b) => a.created_at.localeCompare(b.created_at)).map(b => b.user_id), rows: L };
   };
   const wodOf = d => D.wods.find(w => w.class_date === d) || null;
   // Entrenamiento programado: los miembros lo ven desde visible_at (hora de Guadalajara, UTC-6)
@@ -337,15 +337,22 @@
     if (ps.k === "warn") return `<div class="paybar warn"><b>Clases de cortesía</b> · tu paquete terminó el ${R.fmt(pu)}<div class="pbs">Puedes reservar hasta el ${R.fmtD(ge)}. Después ya no podrás reservar. Paga con ${esc(C.COACH)} para seguir.</div></div>`;
     return `<div class="paybar bad"><b>Reservas bloqueadas</b> · tu paquete terminó el ${R.fmt(pu)}<div class="pbs">Las ${R.GRACE} clases de cortesía ya pasaron. Paga con ${esc(C.COACH)} para volver a reservar.</div></div>`;
   }
+  // Hacer el workout fuera (con video): no ocupa lugar en la clase
+  const remoteOn = () => D.bookingsRemote !== false;
+  const waVideo = d => `https://wa.me/${C.PHONE_WA}?text=${encodeURIComponent(`Hola ${C.COACH}, hice el workout del ${R.fmtD(d)} fuera de clase. Aquí va mi video 💪`)}`;
   function bookBtn(d, small) {
-    const r = bk(d), inL = r.list.includes(ME.id), inW = r.wait.includes(ME.id), full = r.list.length >= R.CUPO, ok = R.canChange(d);
-    const m = ms(ME.id), payOk = isCoach() || (m && R.canBookDay(m.paid_until, d)), sm = small ? " sm" : "";
-    if (inL) return `<button class="btn ghost${sm}" data-act="cancel" data-d="${d}" ${ok ? "" : "disabled"}>${ok ? "Cancelar reserva" : "Ya no se puede cancelar"}</button>`;
-    if (inW) return `<button class="btn ghost${sm}" data-act="cancel" data-d="${d}">Salir de espera (#${r.wait.indexOf(ME.id) + 1})</button>`;
-    if (!ok) return `<button class="btn ghost${sm}" disabled>Reservas cerradas</button>`;
+    const r = bk(d), inL = r.list.includes(ME.id), inW = r.wait.includes(ME.id), inR = (r.remote || []).includes(ME.id), full = r.list.length >= R.CUPO, ok = R.canChange(d);
+    const m = ms(ME.id), payOk = isCoach() || (m && R.canBookDay(m.paid_until, d)), sm = small ? " sm" : "", remOk = remoteOn() && d >= T() && payOk;
+    const fuera = remOk ? `<button class="btn ghost${sm}" data-act="bookRemote" data-d="${d}">📹 Lo hago fuera</button>` : "";
+    const two = (a, b) => b ? `<div class="bkwrap">${a}${b}</div>` : a;
+    if (inR) { const row = D.bookings.find(b => b.class_date === d && b.user_id === ME.id) || {};
+      return row.checked_in === true ? `<span class="pill ok">📹 Workout registrado</span>` : two(`<a class="btn${sm}" href="${waVideo(d)}" target="_blank" rel="noopener">📹 Mandar video a ${esc(C.COACH)}</a>`, `<button class="btn ghost${sm}" data-act="cancel" data-d="${d}">Cancelar</button>`); }
+    if (inL) return two(`<button class="btn ghost${sm}" data-act="cancel" data-d="${d}" ${ok ? "" : "disabled"}>${ok ? "Cancelar reserva" : "Ya no se puede cancelar"}</button>`, remOk ? fuera : "");
+    if (inW) return two(`<button class="btn ghost${sm}" data-act="cancel" data-d="${d}">Salir de espera (#${r.wait.indexOf(ME.id) + 1})</button>`, fuera);
     if (!payOk) return `<button class="btn ghost${sm}" disabled>Requiere pago</button>`;
-    if (full) return `<button class="btn ghost${sm}" data-act="book" data-d="${d}">Lista de espera</button>`;
-    return `<button class="btn${sm}" data-act="book" data-d="${d}">Reservar</button>`;
+    if (!ok) return fuera || `<button class="btn ghost${sm}" disabled>Reservas cerradas</button>`;
+    if (full) return two(`<button class="btn ghost${sm}" data-act="book" data-d="${d}">Lista de espera</button>`, fuera);
+    return two(`<button class="btn${sm}" data-act="book" data-d="${d}">Reservar</button>`, fuera);
   }
 
   // =====================================================================
@@ -369,9 +376,10 @@
       if (!needEm && !needBd) return "";
       const what = [needBd ? "tu cumpleaños" : "", needEm ? "tu contacto de emergencia" : ""].filter(Boolean).join(" y ");
       return `<div class="card accent"><h2>Completa tu perfil</h2><p class="sub m0">Agrega ${what}. ${needBd ? esc(C.COACH) + " quiere felicitarte en tu día. " : ""}${needEm ? "Así sabemos a quién llamar si te pasa algo en clase. " : ""}Solo lo ve ${esc(C.COACH)}.</p><button class="btn" data-act="${needBd ? "goBd" : "goEm"}">Completar ahora</button></div>`; })()}
-    <div class="card"><div class="row between"><div><p class="eyebrow">Próxima clase · ${R.fmtD(tm)} · ${R.HOURS}</p><h2>${R.clsName(tm)} · ${inL ? "tienes lugar" : inW ? "estás en espera" : "no has reservado"}</h2></div><span class="pill ${inL ? "ok" : inW ? "warn" : "mute"}">${r.list.length}/${R.CUPO}</span></div>
+    <div class="card"><div class="row between"><div><p class="eyebrow">Próxima clase · ${R.fmtD(tm)} · ${R.HOURS}</p><h2>${R.clsName(tm)} · ${inL ? "tienes lugar" : inW ? "estás en espera" : (r.remote || []).includes(ME.id) ? "lo haces fuera 📹" : "no has reservado"}</h2></div><span class="pill ${inL ? "ok" : inW ? "warn" : "mute"}">${r.list.length}/${R.CUPO}</span></div>
       ${coachLine(tm)}
       <p class="eyebrow m0">Quién viene</p>${whoHTML(r.list)}
+      ${(r.remote || []).includes(ME.id) ? `<p class="sub m0">Haz el workout donde estés y mándale tu video a ${esc(C.COACH)} por WhatsApp. Cuando lo vea, cuenta como si hubieras venido: mismos puntos y tu racha sigue. No ocupas lugar en la clase.</p>` : ""}
       ${bookBtn(tm)}</div>
     <div class="card"><div class="row between"><div><p class="eyebrow">${wd === t ? "Entrenamiento de hoy" : "Entrenamiento · " + R.fmtD(wd)}</p><h2>${esc(w && w.title || "Pronto se publica el entrenamiento")}</h2></div></div>${coachOf(wd) && wd !== tm ? coachLine(wd) : ""}
       ${w ? `<p class="meta m0">${WT[w.type] || ""}${w.type === "time" && w.cap ? " · time cap " + w.cap + " min" : ""}</p>${wodBody(w)}` : ""}</div>
@@ -383,7 +391,7 @@
         <button class="btn full" type="submit">Guardar resultado · +5 pts</button></form>`}</div>
       <div class="card"><div class="row between"><h2>Mejores marcas de hoy</h2><span class="meta">${best.length}</span></div>
       <ul class="plain">${best.map((x, i) => `<li><span class="rank-n">${i + 1}</span>${av(x.user_id)}<span class="grow name">${esc(nameOf(x.user_id))}</span><span class="pts">${esc(scoreText(x))}</span></li>`).join("") || '<li class="empty">Aún nadie registra.</li>'}</ul></div>` : ""}
-    ${R.isClass(t) && afterStart ? watchCard(t) : (() => { const ld = D.wods.map(x => x.class_date).filter(x => x < t && x >= R.add(t, -4) && (myCheckins().includes(x) || D.mine.some(b => b.class_date === x && b.status === "booked" && b.checked_in !== false))).sort().pop();
+    ${R.isClass(t) && afterStart ? watchCard(t) : (() => { const ld = D.wods.map(x => x.class_date).filter(x => x < t && x >= R.add(t, -4) && (myCheckins().includes(x) || D.mine.some(b => b.class_date === x && (b.status === "booked" || b.status === "remote") && b.checked_in !== false))).sort().pop();
       return ld ? `<div class="card"><h2>📸 Comparte tu último workout</h2><p class="sub m0">${R.fmtD(ld)} · ${esc((wodOf(ld) || {}).title || R.clsName(ld))}. Crea la imagen para tu historia de Instagram.</p><button class="btn insta" data-act="share" data-d="${ld}">📸 Compartir en Instagram</button></div>` : ""; })()}
     <div class="card"><p class="eyebrow">Tu racha</p>
       <div class="kpis"><div class="kpi"><p class="eyebrow">Seguidas</p><span class="big">${st.n} 🔥</span><span class="meta">clases sin faltar</span></div><div class="kpi"><p class="eyebrow">Esta semana</p><span class="big">${wk}</span><span class="meta">clases</span></div></div>
@@ -401,11 +409,11 @@
       const r = bk(d), dt = R.parse(d), grace = !isCoach() && m && m.paid_until && d > m.paid_until && d <= ge, lock = !isCoach() && (!m || !ge || d > ge);
       return `<div class="day"><div class="date"><span>${R.DOW[dt.getDay()]}</span><b>${dt.getDate()}</b></div>
         <div class="grow"><div class="name">${R.clsName(d)} · ${R.HOURS}${coachOf(d) ? ` <span class="pill acc">con ${esc(coachOf(d))}</span>` : ""}${grace ? ' <span class="pill warn">Cortesía</span>' : lock ? ' <span class="pill bad">Requiere pago</span>' : ""}</div>
-        <div class="meta">${r.list.length}/${R.CUPO} lugares${r.wait.length ? " · " + r.wait.length + " en espera" : ""}</div>
+        <div class="meta">${r.list.length}/${R.CUPO} lugares${r.wait.length ? " · " + r.wait.length + " en espera" : ""}${r.remote.length ? " · 📹 " + r.remote.length + " fuera" : ""}${r.remote.includes(ME.id) ? ' <span class="pill acc">Lo haces fuera</span>' : ""}</div>
         <div class="bar mt6"><i style="width:${Math.min(100, r.list.length / R.CUPO * 100)}%"></i></div>
         <details><summary>Quién viene (${r.list.length})</summary>${whoHTML(r.list)}</details></div>${bookBtn(d, true)}</div>`;
     }).join("")}</div>
-    <p class="sub">Si se libera un lugar, el primero en la lista de espera entra automáticamente.</p>
+    <p class="sub">Si se libera un lugar, el primero en la lista de espera entra automáticamente.${remoteOn() ? ` ¿No puedes venir? Toca <b>📹 Lo hago fuera</b>, haz el workout donde estés y mándale tu video a ${esc(C.COACH)}: mismos puntos, tu racha sigue y no ocupas lugar.` : ""}</p>
     <div class="card"><h2>Tus clases este mes</h2><span class="big">${mine}</span></div>`;
   };
 
@@ -571,7 +579,7 @@
 
   M.historial = () => {
     const t = T(), came = new Set(myCheckins()), res = new Map((D.myRes || []).map(r => [r.class_date, r]));
-    const booked = new Set(D.mine.filter(b => b.status === "booked" && b.checked_in !== false).map(b => b.class_date));
+    const booked = new Set(D.mine.filter(b => (b.status === "booked" || b.status === "remote") && b.checked_in !== false).map(b => b.class_date));
     const did = d => came.has(d) || booked.has(d) || res.has(d) || !!watchOf(d);
     const all = D.wods.filter(w => w.class_date <= t && (w.title || (w.items || []).length)).map(w => w.class_date).sort().reverse();
     const days = (ui.hAll ? all : all.filter(did)).slice(0, 80), n = all.filter(did).length;
@@ -608,7 +616,7 @@
     const opts = past.concat(next.slice(0, 4));
     if (!ui.cday || !opts.includes(ui.cday)) ui.cday = R.nextClass();
     const d = ui.cday, r = bk(d), w = wodOf(d) || { title: "", type: "amrap", cap: null, note: "", items: [] };
-    const came = r.rows.filter(b => b.status === "booked" && b.checked_in === true).length;
+    const came = r.rows.filter(b => (b.status === "booked" || b.status === "remote") && b.checked_in === true).length;
     const bd = bdUpcoming(D.allBd.map(b => ({ user_id: b.user_id, month: +b.bday.slice(5, 7), day: +b.bday.slice(8, 10), year: +b.bday.slice(0, 4) })), 7);
     return `${bd.length ? `<div class="card"><h2>🎂 Cumpleaños esta semana</h2><ul class="plain">${bd.map(b => `<li>${av(b.user_id)}<div class="grow"><div class="name">${esc(nameOf(b.user_id))}</div><div class="meta">${b.day} ${R.MON[b.month - 1]} · cumple ${new Date().getFullYear() + (b.month - 1 < new Date().getMonth() ? 1 : 0) - b.year} · ${bdWhen(b.days)}</div></div><button class="btn ghost sm" data-act="copy" data-v="${esc("¡Feliz cumpleaños, " + first(b.user_id) + "! 🎂 Todo el " + C.CLUB + " te desea un día increíble.")}">Copiar felicitación</button></li>`).join("")}</ul></div>` : ""}
     <div class="seg">${opts.map(x => `<button data-act="cday" data-v="${x}" aria-pressed="${x === d}">${R.DOW[R.parse(x).getDay()]} ${R.parse(x).getDate()}</button>`).join("")}</div>
@@ -618,11 +626,11 @@
       <p class="sub m0">${coachOf(d) ? `Los miembros ven: “Esta clase la da ${esc(coachOf(d))}”. Borra el nombre y guarda para volver a ser tú.` : "Si otra persona da la clase (ej. Lisa), escribe su nombre. Vacío = la das tú."}</p></div>`}
     <div class="kpis"><div class="kpi"><p class="eyebrow">Confirmados</p><span class="big">${r.list.length}/${R.CUPO}</span></div><div class="kpi"><p class="eyebrow">En espera</p><span class="big">${r.wait.length}</span></div></div>
     <div class="card"><div class="row between"><h2>Pasar lista</h2><span class="meta">${came} llegaron</span></div>
-      <ul class="plain">${r.rows.filter(b => b.status === "booked").map(b => { const ps = payOf(b.user_id);
-        return `<li class="wrap">${av(b.user_id)}<div class="grow"><div class="name">${esc(nameOf(b.user_id))}</div><div class="meta"><span class="pill ${ps.k}">${ps.l}</span></div></div>
-        <div class="row"><button class="btn sm ${b.checked_in === true ? "" : "ghost"}" data-act="ci" data-id="${b.user_id}" data-v="1" aria-pressed="${b.checked_in === true}">Llegó</button><button class="btn sm ghost ${b.checked_in === false ? "badbtn" : ""}" data-act="ci" data-id="${b.user_id}" data-v="0" aria-pressed="${b.checked_in === false}">No llegó</button></div></li>`; }).join("") || '<li class="empty">Nadie ha reservado.</li>'}</ul>
+      <ul class="plain">${r.rows.filter(b => b.status === "booked" || b.status === "remote").sort((a, b) => (a.status === "remote") - (b.status === "remote")).map(b => { const ps = payOf(b.user_id);
+        return `<li class="wrap${b.status === "remote" ? " rem" : ""}">${av(b.user_id)}<div class="grow"><div class="name">${esc(nameOf(b.user_id))}</div><div class="meta"><span class="pill ${ps.k}">${ps.l}</span>${b.status === "remote" ? ' <span class="pill acc">📹 Fuera · video</span>' : ""}</div></div>
+        <div class="row"><button class="btn sm ${b.checked_in === true ? "" : "ghost"}" data-act="ci" data-id="${b.user_id}" data-v="1" aria-pressed="${b.checked_in === true}">${b.status === "remote" ? "Video ✓" : "Llegó"}</button><button class="btn sm ghost ${b.checked_in === false ? "badbtn" : ""}" data-act="ci" data-id="${b.user_id}" data-v="0" aria-pressed="${b.checked_in === false}">${b.status === "remote" ? "Sin video" : "No llegó"}</button></div></li>`; }).join("") || '<li class="empty">Nadie ha reservado.</li>'}</ul>
       ${r.wait.length ? `<p class="eyebrow m0">Lista de espera</p>${r.wait.map((id, i) => `<div class="meta">${i + 1}. ${esc(nameOf(id))}</div>`).join("")}` : ""}
-      <p class="sub m0">Llegó suma 10 puntos; reservar y no llegar resta 5.</p></div>
+      <p class="sub m0">Llegó suma 10 puntos; reservar y no llegar resta 5. 📹 Fuera: quien hace el workout en otro lado y te manda video; “Video ✓” cuenta igual que “Llegó” (no ocupa lugar en la clase).</p></div>
     <div class="card"><h2>Entrenamiento del ${R.fmtD(d)}</h2><form id="wodForm" class="col" data-d="${d}">
       <label>Formato<input id="wT" value="${esc(w.title)}" maxlength="60" placeholder="ej. AMRAP 20 min"></label>
       <label>Tipo de resultado<select id="wTy">${Object.entries(WT).map(([k, v]) => `<option value="${k}" ${w.type === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
@@ -862,6 +870,7 @@
       case "star": { const n = +v; $("#fE").value = n; t.parentElement.querySelectorAll("button").forEach((b, i) => { b.textContent = i < n ? "★" : "☆"; b.classList.toggle("on", i < n); }); return; }
       case "book": return act(async () => { const st = await api.book(d); toast(st === "wait" ? "Estás en lista de espera" : "Reservado: " + R.fmtD(d) + ", 5:30 am"); });
       case "cancel": return act(() => api.cancel(d), "Listo, reserva cancelada");
+      case "bookRemote": return act(async () => { try { await api.bookRemote(d); } catch (e) { if (/book_remote|function|schema cache/i.test(e.message)) { D.bookingsRemote = false; throw new Error("Esta opción aún no está activa"); } throw e; } }, "📹 Listo: lo haces fuera. Manda tu video a " + C.COACH);
       case "ci": return act(() => api.checkin(ui.cday, id, v === "1"));
       case "resDel": return act(() => api.deleteResult(d));
       case "like": return act(() => api.toggleLike(pid, on));

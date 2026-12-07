@@ -51,6 +51,7 @@ window.makeSupabaseApi = function (C) {
       return ok(await q.limit(5000));
     },
     async book(d) { return ok(await sb.rpc("book_class", { d })); },
+    async bookRemote(d) { return ok(await sb.rpc("book_remote", { d })); },
     async cancel(d) { ok(await sb.rpc("cancel_booking", { d })); },
     async checkin(d, userId, val) { ok(await sb.from("bookings").update({ checked_in: val }).eq("class_date", d).eq("user_id", userId)); },
     async wods(from, to) { return ok(await sb.from("wods").select("*").gte("class_date", from).lte("class_date", to)); },

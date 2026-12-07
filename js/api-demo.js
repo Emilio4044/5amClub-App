@@ -131,11 +131,24 @@ window.makeDemoApi = function () {
       B.push({ class_date: d, user_id: me, status: st, checked_in: null, created_at: new Date().toISOString() }); save();
       return st;
     },
+    async bookRemote(d) {
+      await wait();
+      const me = meId(), B = D().bookings;
+      if (!R.isClass(d)) throw new Error("Ese día no hay clase");
+      if (d < R.today()) throw new Error("Esa clase ya pasó");
+      if (!isCoach()) { const m = D().memberships.find(x => x.user_id === me); if (!m || !R.canBookDay(m.paid_until, d)) throw new Error("Necesitas pagar tu paquete con Emilio para esta clase"); }
+      const ex = B.find(b => b.class_date === d && b.user_id === me);
+      if (ex && ex.status === "remote") return "remote";
+      if (ex) { const was = ex.status; ex.status = "remote"; if (was === "booked") { const w = B.filter(b => b.class_date === d && b.status === "wait").sort((a, b) => a.created_at.localeCompare(b.created_at))[0]; if (w) w.status = "booked"; } }
+      else B.push({ class_date: d, user_id: me, status: "remote", checked_in: null, created_at: new Date().toISOString() });
+      save(); return "remote";
+    },
     async cancel(d) {
       await wait();
       const me = meId(), B = D().bookings, i = B.findIndex(b => b.class_date === d && b.user_id === me);
       if (i < 0) return;
       const st = B[i].status;
+      if (st === "remote" && B[i].checked_in === true) throw new Error("Emilio ya registró tu workout");
       if (st === "booked" && !R.canChange(d)) throw new Error("Ya no se puede cancelar (22:00 del día anterior)");
       B.splice(i, 1);
       if (st === "booked") { const w = B.filter(b => b.class_date === d && b.status === "wait").sort((a, b) => a.created_at.localeCompare(b.created_at))[0]; if (w) w.status = "booked"; }

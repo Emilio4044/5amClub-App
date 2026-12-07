@@ -206,3 +206,8 @@ ul.plain.hist>li{display:block;padding:0}
 
 /* coach invitado */
 .coachby{background:var(--accent-soft);color:var(--ink);border-radius:12px;padding:8px 12px;margin-top:4px}
+
+/* reservar o hacerlo fuera */
+.bkwrap{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 100%}
+.bkwrap>.btn{flex:1 1 140px;text-align:center;text-decoration:none}
+ul.plain li.wrap.rem>.row{flex:1 1 100%;justify-content:flex-end}
