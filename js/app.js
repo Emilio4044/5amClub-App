@@ -690,7 +690,7 @@
       <div class="grid2"><label>Banco<input id="pcB" maxlength="40" value="${esc(p.bank)}" placeholder="ej. BBVA"></label><label>Titular<input id="pcH" maxlength="60" value="${esc(p.holder)}" placeholder="Nombre en la cuenta"></label></div>
       <label>Precio del paquete en MXN (opcional)<input id="pcP" type="number" inputmode="numeric" min="0" step="50" value="${p.price || ""}"></label>
       <button class="btn" type="submit">Guardar</button><p class="sub m0">Los miembros ven estos datos en su Perfil y en “Hoy” cuando les toca pagar, con un botón para mandarte el comprobante por WhatsApp. Deja la CLABE vacía para ocultarlo.</p></form>${p.clabe ? `<p class="eyebrow m0" style="margin-top:14px">Vista previa · así lo ven los miembros</p>${payInfo()}` : ""}</div>`; })()
-      : `<div class="card"><h2>🏦 Datos para transferencia</h2><p class="sub m0">Para mostrar tu CLABE a los miembros, ejecuta <b>12_pago_transferencia.sql</b> en Supabase.</p></div>`}`;
+      : `<div class="card"><h2>🏦 Datos para transferencia</h2><p class="sub m0">Para mostrar tu CLABE a los miembros, ejecuta <b>12_pago_transferencia.sql</b> en Supabase.</p>${D.settings && D.settings._payErr ? `<p class="meta m0">Detalle: ${esc(D.settings._payErr)}</p>` : `<p class="meta m0">Detalle: ${esc(Object.keys(D.settings || {}).join(", ") || "sin datos")}</p>`}</div>`}`;
   };
 
   A.altas = () => {

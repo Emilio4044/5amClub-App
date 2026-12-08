@@ -131,7 +131,7 @@ window.makeSupabaseApi = function (C) {
       const full = await sb.from("club_config").select("goal,pay_clabe,pay_bank,pay_holder,pay_price").maybeSingle();
       if (!full.error) return Object.assign({ goal: 120, pay_clabe: null }, full.data || {});
       console.warn("club_config sin columnas de pago:", full.error.message);
-      const r = ok(await sb.from("club_config").select("goal").maybeSingle()); return r || { goal: 120 };
+      const r = ok(await sb.from("club_config").select("goal").maybeSingle()); return Object.assign({ goal: 120 }, r || {}, { _payErr: full.error.message || String(full.error.code || "error") });
     },
     async saveSettings(s) { ok(await sb.from("club_config").update(s).eq("id", 1)); }
   };
