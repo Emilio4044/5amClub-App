@@ -19,8 +19,8 @@ window.APP_CONFIG = {
   PREPAGO_HASTA: "2026-12-18",
 
   // Datos para transferencia: los miembros los ven en Perfil → Pagos
-  PAY_CLABE: "",       // 18 dígitos
-  PAY_BANK: "",        // ej. "BBVA"
-  PAY_HOLDER: "",      // titular de la cuenta
-  PAY_PRICE: 0         // precio del paquete en MXN (0 = no mostrar)
+  PAY_CLABE: "012320015252946808",       // 18 dígitos
+  PAY_BANK: "BBVA",        // ej. "BBVA"
+  PAY_HOLDER: "Emilio Campos Carrazana",      // titular de la cuenta
+  PAY_PRICE: 1200         // precio del paquete en MXN (0 = no mostrar)
 };
