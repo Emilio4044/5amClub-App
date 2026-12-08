@@ -343,6 +343,19 @@
   const vidDeadline = d => new Date(R.add(d, 1) + "T22:00:00-06:00");
   const vidDeadlineTxt = d => R.fmtD(R.add(d, 1)) + ", 22:00";
   const vidOpen = d => new Date() < vidDeadline(d);
+  // Recordatorio para el coach: mandar video explicando el workout a quien lo hace fuera
+  const VS_KEY = "5am-vid-sent";
+  const vidSent = () => { try { return JSON.parse(localStorage.getItem(VS_KEY) || "[]"); } catch (e) { return []; } };
+  const vidTodo = () => { const t = T(), s = vidSent(); return (D.bookings || []).filter(b => b.status === "remote" && b.checked_in == null && b.class_date >= t && !s.includes(b.class_date + "|" + b.user_id)).sort((a, b) => a.class_date.localeCompare(b.class_date)); };
+  const waExplain = b => { const p = prof(b.user_id), w = wodOf(b.class_date), ph = String(p.phone || "").replace(/\D/g, "").slice(-10);
+    let txt = `Hola ${first(b.user_id)} 👋 Aquí va el video con la explicación del workout del ${R.fmtD(b.class_date)} 💪`;
+    if (w) { txt += `\n\n${w.title || "Workout"}`; if (w.note) txt += `\n🔥 Calentamiento: ${w.note.replace(/^calentamiento:?\s*/i, "")}`; if ((w.items || []).length) txt += "\n" + w.items.map(i => "• " + i.filter(Boolean).join(" – ")).join("\n"); }
+    txt += `\n\nCuando lo hagas, mándame tu video hasta el ${vidDeadlineTxt(b.class_date)}.`;
+    return ph ? `https://wa.me/52${ph}?text=${encodeURIComponent(txt)}` : `https://wa.me/?text=${encodeURIComponent(txt)}`; };
+  const vidTodoCard = () => { const L = vidTodo(); if (!L.length) return "";
+    return `<div class="card accent"><h2>📹 Video pendiente</h2><p class="sub m0">${L.length === 1 ? "Alguien hace" : L.length + " personas hacen"} el workout fuera. Grábales un video explicando el workout y mándaselo.</p>
+    <ul class="plain">${L.map(b => `<li class="wrap rem">${av(b.user_id)}<div class="grow"><div class="name">${esc(nameOf(b.user_id))}</div><div class="meta">${R.fmtD(b.class_date)}${wodOf(b.class_date) ? "" : " · aún no guardas el entrenamiento"}</div></div>
+      <div class="row"><a class="btn sm" href="${esc(waExplain(b))}" target="_blank" rel="noopener">WhatsApp</a><button class="btn ghost sm" data-act="vidSent" data-id="${b.user_id}" data-d="${b.class_date}">Ya lo mandé ✓</button></div></li>`).join("")}</ul></div>`; };
   const waVideo = d => `https://wa.me/${C.PHONE_WA}?text=${encodeURIComponent(`Hola ${C.COACH}, hice el workout del ${R.fmtD(d)} fuera de clase. Aquí va mi video 💪`)}`;
   function bookBtn(d, small) {
     const r = bk(d), inL = r.list.includes(ME.id), inW = r.wait.includes(ME.id), inR = (r.remote || []).includes(ME.id), full = r.list.length >= R.CUPO, ok = R.canChange(d);
@@ -624,7 +637,7 @@
     const d = ui.cday, r = bk(d), w = wodOf(d) || { title: "", type: "amrap", cap: null, note: "", items: [] };
     const came = r.rows.filter(b => (b.status === "booked" || b.status === "remote") && b.checked_in === true).length;
     const bd = bdUpcoming(D.allBd.map(b => ({ user_id: b.user_id, month: +b.bday.slice(5, 7), day: +b.bday.slice(8, 10), year: +b.bday.slice(0, 4) })), 7);
-    return `${bd.length ? `<div class="card"><h2>🎂 Cumpleaños esta semana</h2><ul class="plain">${bd.map(b => `<li>${av(b.user_id)}<div class="grow"><div class="name">${esc(nameOf(b.user_id))}</div><div class="meta">${b.day} ${R.MON[b.month - 1]} · cumple ${new Date().getFullYear() + (b.month - 1 < new Date().getMonth() ? 1 : 0) - b.year} · ${bdWhen(b.days)}</div></div><button class="btn ghost sm" data-act="copy" data-v="${esc("¡Feliz cumpleaños, " + first(b.user_id) + "! 🎂 Todo el " + C.CLUB + " te desea un día increíble.")}">Copiar felicitación</button></li>`).join("")}</ul></div>` : ""}
+    return `${vidTodoCard()}${bd.length ? `<div class="card"><h2>🎂 Cumpleaños esta semana</h2><ul class="plain">${bd.map(b => `<li>${av(b.user_id)}<div class="grow"><div class="name">${esc(nameOf(b.user_id))}</div><div class="meta">${b.day} ${R.MON[b.month - 1]} · cumple ${new Date().getFullYear() + (b.month - 1 < new Date().getMonth() ? 1 : 0) - b.year} · ${bdWhen(b.days)}</div></div><button class="btn ghost sm" data-act="copy" data-v="${esc("¡Feliz cumpleaños, " + first(b.user_id) + "! 🎂 Todo el " + C.CLUB + " te desea un día increíble.")}">Copiar felicitación</button></li>`).join("")}</ul></div>` : ""}
     <div class="seg">${opts.map(x => `<button data-act="cday" data-v="${x}" aria-pressed="${x === d}">${R.DOW[R.parse(x).getDay()]} ${R.parse(x).getDate()}</button>`).join("")}</div>
     <div><p class="eyebrow">${R.fmtD(d)} · ${R.HOURS} am</p><h1>${d === R.nextClass() ? "Próxima clase" : d < t ? "Clase pasada" : "Clase"} · ${R.clsName(d)}</h1></div>
     ${D.coaches === null ? `<div class="card"><h2>👋 Coach de esta clase</h2><p class="sub m0">Para indicar otro coach, ejecuta <b>10_coach_invitado.sql</b> en Supabase.</p></div>`
@@ -808,7 +821,7 @@
     const pend = D.profiles.filter(p => p.role === "pending" && p.name).length;
     $("#hdrSub").textContent = coach ? "Panel del coach" : "Funcional · 5:30 am";
     $("#roleSw").innerHTML = isCoach() ? `<button data-act="side" data-v="member" aria-pressed="${!coach}">Miembro</button><button data-act="side" data-v="coach" aria-pressed="${coach}">Coach</button>` : "";
-    nav.innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" ${k === cur ? 'aria-current="page"' : ""}>${ICON[k === "comunidad" ? "comunidad" : k]}<span>${l}${k === "altas" && pend ? " (" + pend + ")" : ""}</span>${k === "comunidad" ? dot(unreadTotal()) : ""}</button>`).join("");
+    nav.innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" ${k === cur ? 'aria-current="page"' : ""}>${ICON[k === "comunidad" ? "comunidad" : k]}<span>${l}${k === "altas" && pend ? " (" + pend + ")" : ""}</span>${k === "comunidad" ? dot(unreadTotal()) : ""}${k === "clase" && coach ? dot(vidTodo().length) : ""}</button>`).join("");
     const f = coach ? A[ui.atab] : M[ui.tab];
     try { v.innerHTML = f(); } catch (e) { console.error(e); v.innerHTML = `<div class="card"><p>Hubo un error al mostrar esta pantalla.</p><pre class="meta">${esc(e.message)}</pre></div>`; }
     const ch = $("#chat"); if (ch) { ch.scrollTop = ch.scrollHeight; markSeen(coach ? ui.chat : ME.id); }
@@ -873,6 +886,7 @@
       case "msgTo": ui.atab = "comunidad"; ui.acom = "mensajes"; ui.chat = id; return render();
       case "payOpen": ui.payOpen = ui.payOpen === id ? null : id; return render();
       case "copy": return copy(v);
+      case "vidSent": { const L = vidSent().filter(x => x.slice(0, 10) >= R.add(T(), -30)); L.push(d + "|" + id); try { localStorage.setItem(VS_KEY, JSON.stringify(L)); } catch (e) { } toast("Listo, video mandado"); return render(); }
       case "star": { const n = +v; $("#fE").value = n; t.parentElement.querySelectorAll("button").forEach((b, i) => { b.textContent = i < n ? "★" : "☆"; b.classList.toggle("on", i < n); }); return; }
       case "book": return act(async () => { const st = await api.book(d); toast(st === "wait" ? "Estás en lista de espera" : "Reservado: " + R.fmtD(d) + ", 5:30 am"); });
       case "cancel": return act(() => api.cancel(d), "Listo, reserva cancelada");
