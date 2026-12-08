@@ -328,6 +328,19 @@
     const m = ms(ME.id), pu = m && m.paid_until;
     return !pu || R.today() >= R.nextPayDay(pu);
   }
+  // Datos para transferencia (el coach los guarda en Pagos) + comprobante por WhatsApp
+  const payCfg = () => { const s = D.settings || {}; return { bank: s.pay_bank || "", holder: s.pay_holder || "", clabe: String(s.pay_clabe || "").replace(/\D/g, ""), price: +s.pay_price || 0 }; };
+  const payColsOk = () => !C.SUPABASE_URL || !!(D.settings && "pay_clabe" in D.settings);
+  const clabeFmt = c => c.replace(/^(\d{3})(\d{3})(\d{11})(\d)$/, "$1 $2 $3 $4");
+  const waProof = () => `https://wa.me/${C.PHONE_WA}?text=${encodeURIComponent(`Hola ${C.COACH}, te mando el comprobante de mi transferencia del paquete de ${R.PACK} clases 🧾 ${ME.name || ""}`.trim())}`;
+  function payInfo() {
+    const p = payCfg(); if (!p.clabe) return "";
+    return `<div class="payinfo"><p class="eyebrow m0">Pagar por transferencia</p>
+      <div class="clabe"><div class="grow">${p.bank || p.holder ? `<div class="meta">${esc([p.bank, p.holder].filter(Boolean).join(" · "))}</div>` : ""}<div class="meta">CLABE</div><b>${clabeFmt(p.clabe)}</b></div><button class="btn ghost sm" data-act="copy" data-v="${p.clabe}">Copiar</button></div>
+      ${p.price ? `<div class="meta">Monto: <b>$${p.price.toLocaleString("es-MX")} MXN</b> · paquete de ${R.PACK} clases</div>` : ""}
+      <a class="btn" href="${waProof()}" target="_blank" rel="noopener">🧾 Mandar comprobante por WhatsApp</a>
+      <p class="sub m0">Manda la captura de tu transferencia. ${esc(C.COACH)} registra tu pago y la app se actualiza. También puedes pagar en efectivo en clase.</p></div>`;
+  }
   function payBanner() {
     if (isCoach()) return "";
     const m = ms(ME.id), pu = m && m.paid_until, ps = R.payState(pu), ge = R.graceEnd(pu);
@@ -387,7 +400,7 @@
     const wk = myCheckins().filter(d => d >= R.weekStart(t)).length;
     return `<div><p class="eyebrow">${R.DOW[R.parse(t).getDay()]} ${R.fmt(t)}</p><h1>Buenos días, ${esc((ME.name || "").split(" ")[0])}</h1></div>
     ${(() => { const F = window.FRASES || []; if (!F.length) return ""; const n = Math.round((R.parse(t) - R.parse("2026-01-01")) / 864e5); return `<div class="frase"><span class="eyebrow">Frase del día</span><p class="m0">“${esc(F[((n % F.length) + F.length) % F.length])}”</p></div>`; })()}
-    ${payDue() ? payBanner() : ""}
+    ${payDue() ? payBanner() + payInfo() : ""}
     ${D.mine.filter(b => b.status === "remote" && b.checked_in == null && b.class_date <= t && b.class_date !== tm && vidOpen(b.class_date)).map(b => `<div class="card accent"><h2>📹 Manda tu video</h2><p class="sub m0">Hiciste el workout del ${R.fmtD(b.class_date)} fuera. Mándale tu video a ${esc(C.COACH)} para que cuente: mismos puntos y tu racha sigue.</p><p class="deadline m0">⏰ Tienes hasta el <b>${vidDeadlineTxt(b.class_date)}</b>.</p><a class="btn" href="${waVideo(b.class_date)}" target="_blank" rel="noopener">📹 Mandar video a ${esc(C.COACH)}</a></div>`).join("")}
     <div class="card welcome"><h2>¡Qué gusto que estés aquí! 🌅</h2><p class="m0">Esta es la app de nuestra comunidad: reserva tu clase, mira el entrenamiento del día, sigue tu racha y entérate de los eventos. ¡Nos vemos en clase!</p></div>
     ${(() => { const L = unreadIn(ME.id); return L.length ? `<div class="card accent"><h2>💬 ${L.length > 1 ? L.length + " mensajes nuevos" : "Mensaje nuevo"} de ${esc(C.COACH)}</h2><p class="m0">${esc(L[L.length - 1].body.slice(0, 140))}${L[L.length - 1].body.length > 140 ? "…" : ""}</p><button class="btn" data-act="goChat">Ver y responder</button></div>` : ""; })()}
@@ -568,7 +581,7 @@
     return `<div class="row">${av(ME.id, 60)}<div><h1>${esc(ME.name)}</h1><p class="sub">${esc(ME.level || "")} · miembro desde ${R.MONTHS[new Date(ME.created_at).getMonth()]} ${new Date(ME.created_at).getFullYear()}</p></div></div>
     <div class="kpis"><div class="kpi"><p class="eyebrow">Clases</p><span class="big">${ci.length}</span><span class="meta">en total</span></div><div class="kpi"><p class="eyebrow">Este mes</p><span class="big">${month}</span><span class="meta">clases</span></div>
       <div class="kpi"><p class="eyebrow">Racha</p><span class="big">${st.n} 🔥</span><span class="meta">clases seguidas</span></div><div class="kpi"><p class="eyebrow">Ranking mes</p><span class="big">${pos ? "#" + pos : "—"}</span></div></div>
-    ${isCoach() ? "" : `<div class="card"><div class="row between"><h2>Pago (${R.PACK} clases)</h2><span class="pill ${ps.k}">${ps.l}</span></div>${payBanner()}
+    ${isCoach() ? "" : `<div class="card"><div class="row between"><h2>Pago (${R.PACK} clases)</h2><span class="pill ${ps.k}">${ps.l}</span></div>${payBanner()}${payInfo()}
       <p class="sub m0">${m && m.last_pay ? "Último pago " + R.fmt(m.last_pay) + (m.method ? " por " + esc(m.method.toLowerCase()) : "") + ". " : ""}Las clases se cuentan aunque no vengas. Pilates y eventos no cuentan. Pagas en efectivo o transferencia directo con ${esc(C.COACH)}.</p></div>`}
     <div class="card"><div class="row between"><h2>Logros</h2><span class="meta">${badges.filter(x => x[1]).length} de ${badges.length}</span></div><div class="badges">${badges.map(([n, ok]) => `<span class="pill ${ok ? "acc" : "mute"}">${ok ? "✓ " : ""}${n}</span>`).join("")}</div></div>
     <div class="card"><h2>Mis datos</h2><form id="meForm" class="col">
@@ -671,7 +684,13 @@
         <div class="full row end wrap">${ps.k !== "ok" ? `<button class="btn ghost sm" data-act="remind" data-id="${m.id}">Copiar recordatorio</button>` : ""}<button class="btn sm ${open ? "ghost" : ""}" data-act="payOpen" data-id="${m.id}">${open ? "Cerrar" : "Registrar pago"}</button></div>
         ${open ? `<form class="payForm full col" data-id="${m.id}" data-pu="${npu}"><div class="grid2"><label>Forma de pago<select name="method"><option>Efectivo</option><option ${x && x.method === "Transferencia" ? "selected" : ""}>Transferencia</option></select></label><label>Monto (opcional)<input name="amount" type="number" inputmode="decimal" min="0" step="50" placeholder="MXN"></label></div>
           <p class="sub m0">Nuevo paquete: ${R.PACK} clases, pagado hasta el <b>${R.fmtD(npu)}</b>.</p><button class="btn" type="submit">Guardar pago</button></form>` : ""}</div>`; }).join("") || '<p class="empty">Aún no hay miembros.</p>'}</div>
-    <p class="sub">Un miembro bloqueado no puede reservar hasta que registres su pago.</p>`;
+    <p class="sub">Un miembro bloqueado no puede reservar hasta que registres su pago.</p>
+    ${payColsOk() ? (() => { const p = payCfg(); return `<div class="card"><h2>🏦 Datos para transferencia</h2><form id="payCfgForm" class="col">
+      <label>CLABE (18 dígitos)<input id="pcC" inputmode="numeric" maxlength="22" value="${esc(p.clabe)}" placeholder="000 000 00000000000 0"></label>
+      <div class="grid2"><label>Banco<input id="pcB" maxlength="40" value="${esc(p.bank)}" placeholder="ej. BBVA"></label><label>Titular<input id="pcH" maxlength="60" value="${esc(p.holder)}" placeholder="Nombre en la cuenta"></label></div>
+      <label>Precio del paquete en MXN (opcional)<input id="pcP" type="number" inputmode="numeric" min="0" step="50" value="${p.price || ""}"></label>
+      <button class="btn" type="submit">Guardar</button><p class="sub m0">Los miembros ven estos datos en su Perfil y en “Hoy” cuando les toca pagar, con un botón para mandarte el comprobante por WhatsApp. Deja la CLABE vacía para ocultarlo.</p></form></div>`; })()
+      : `<div class="card"><h2>🏦 Datos para transferencia</h2><p class="sub m0">Para mostrar tu CLABE a los miembros, ejecuta <b>12_pago_transferencia.sql</b> en Supabase.</p></div>`}`;
   };
 
   A.altas = () => {
@@ -915,7 +934,7 @@
       }
       case "reject": if (!sure("¿Rechazar esta solicitud?")) return; return act(() => api.setRole(id, "rejected"), "Solicitud rechazada");
       case "remind": { const m = prof(id), x = ms(id), pu = x && x.paid_until, ps = R.payState(pu);
-        return copy(`Hola ${first(id)}, ${ps.k === "warn" ? "tu paquete de " + R.PACK + " clases terminó el " + R.fmt(pu) + ". Te quedan clases de cortesía hasta el " + R.fmtD(R.graceEnd(pu)) + "." : "tu paquete del " + C.CLUB + " ya terminó y la app no te deja reservar."} Cuando puedas, me pasas el pago (efectivo o transferencia) y lo registro. ¡Gracias! 💪`); }
+        return copy(`Hola ${first(id)}, ${ps.k === "warn" ? "tu paquete de " + R.PACK + " clases terminó el " + R.fmt(pu) + ". Te quedan clases de cortesía hasta el " + R.fmtD(R.graceEnd(pu)) + "." : "tu paquete del " + C.CLUB + " ya terminó y la app no te deja reservar."} Cuando puedas, me pasas el pago (efectivo o transferencia) y lo registro.${payCfg().clabe ? " CLABE: " + payCfg().clabe + (payCfg().bank ? " (" + payCfg().bank + ")" : "") + (payCfg().price ? ", $" + payCfg().price.toLocaleString("es-MX") + " MXN" : "") + ". Mándame el comprobante por WhatsApp." : ""} ¡Gracias! 💪`); }
       case "install": if (installEvt) { installEvt.prompt(); installEvt = null; } return;
       case "logout": return api.signOut().then(() => { SES = null; ME = null; D = null; ui.login = { step: "login", email: "" }; render(); });
       case "loginMode": ui.login.step = v; return render();
@@ -996,6 +1015,9 @@
         if ([m.w, m.f, m.m, m.c].every(x => x == null)) return toast("Escribe al menos una medida");
         return act(() => api.addMeasurement(m), "Medición guardada");
       }
+      case "payCfgForm": { const c = ($("#pcC").value || "").replace(/\D/g, "");
+        if (c && c.length !== 18) return toast("La CLABE debe tener 18 dígitos", true);
+        return act(() => api.saveSettings({ pay_clabe: c || null, pay_bank: $("#pcB").value.trim() || null, pay_holder: $("#pcH").value.trim() || null, pay_price: Math.max(0, num("pcP") || 0) || null }), "Datos guardados"); }
       case "goalForm": return act(() => api.saveSettings({ goal: Math.max(1, num("goalIn") || 120) }), "Meta guardada");
     }
     if (f.classList.contains("cmForm")) { const text = f.querySelector("input").value.trim(); return act(() => api.addComment(+f.dataset.id || f.dataset.id, text)); }

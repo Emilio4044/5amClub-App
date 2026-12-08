@@ -216,3 +216,6 @@ ul.plain li.wrap.rem>.row{flex:1 1 100%;justify-content:flex-end}
 /* frase del día */
 .frase{border-left:4px solid var(--accent);padding:6px 0 6px 14px;display:flex;flex-direction:column;gap:2px}
 .frase p{font:600 20px/1.35 var(--display)}
+.payinfo{display:grid;gap:10px;margin-top:12px}
+.clabe{display:flex;align-items:center;gap:10px;border:2px dashed var(--line);border-radius:12px;padding:10px 12px}
+.clabe b{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
