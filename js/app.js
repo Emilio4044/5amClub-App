@@ -373,6 +373,7 @@
     const best = D.results.filter(x => x.class_date === t && x.shared && x.type === (wt && wt.type)).sort(scoreCmp).slice(0, 5);
     const wk = myCheckins().filter(d => d >= R.weekStart(t)).length;
     return `<div><p class="eyebrow">${R.DOW[R.parse(t).getDay()]} ${R.fmt(t)}</p><h1>Buenos días, ${esc((ME.name || "").split(" ")[0])}</h1></div>
+    ${(() => { const F = window.FRASES || []; if (!F.length) return ""; const n = Math.round((R.parse(t) - R.parse("2026-01-01")) / 864e5); return `<div class="frase"><span class="eyebrow">Frase del día</span><p class="m0">“${esc(F[((n % F.length) + F.length) % F.length])}”</p></div>`; })()}
     ${payDue() ? payBanner() : ""}
     ${D.mine.filter(b => b.status === "remote" && b.checked_in == null && b.class_date <= t && b.class_date !== tm && vidOpen(b.class_date)).map(b => `<div class="card accent"><h2>📹 Manda tu video</h2><p class="sub m0">Hiciste el workout del ${R.fmtD(b.class_date)} fuera. Mándale tu video a ${esc(C.COACH)} para que cuente: mismos puntos y tu racha sigue.</p><p class="deadline m0">⏰ Tienes hasta el <b>${vidDeadlineTxt(b.class_date)}</b>.</p><a class="btn" href="${waVideo(b.class_date)}" target="_blank" rel="noopener">📹 Mandar video a ${esc(C.COACH)}</a></div>`).join("")}
     <div class="card welcome"><h2>¡Qué gusto que estés aquí! 🌅</h2><p class="m0">Esta es la app de nuestra comunidad: reserva tu clase, mira el entrenamiento del día, sigue tu racha y entérate de los eventos. ¡Nos vemos en clase!</p></div>

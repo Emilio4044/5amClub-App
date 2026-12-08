@@ -212,3 +212,7 @@ ul.plain.hist>li{display:block;padding:0}
 .bkwrap>.btn{flex:1 1 140px;text-align:center;text-decoration:none}
 ul.plain li.wrap.rem>.row{flex:1 1 100%;justify-content:flex-end}
 .deadline{background:var(--warn-soft);color:var(--ink);border-radius:10px;padding:8px 12px}
+
+/* frase del día */
+.frase{border-left:4px solid var(--accent);padding:6px 0 6px 14px;display:flex;flex-direction:column;gap:2px}
+.frase p{font:600 20px/1.35 var(--display)}
