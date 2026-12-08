@@ -16,5 +16,11 @@ window.APP_CONFIG = {
 
   // Pago de arranque: quien sea aceptado antes de la siguiente fecha de pago
   // ya queda "al corriente" hasta este día (último viernes pagado). Vacío = desactivado.
-  PREPAGO_HASTA: "2026-12-18"
+  PREPAGO_HASTA: "2026-12-18",
+
+  // Datos para transferencia: los miembros los ven en Perfil → Pagos
+  PAY_CLABE: "",       // 18 dígitos
+  PAY_BANK: "",        // ej. "BBVA"
+  PAY_HOLDER: "",      // titular de la cuenta
+  PAY_PRICE: 0         // precio del paquete en MXN (0 = no mostrar)
 };
