@@ -155,6 +155,7 @@ window.makeDemoApi = function () {
       if (st === "booked") { const w = B.filter(b => b.class_date === d && b.status === "wait").sort((a, b) => a.created_at.localeCompare(b.created_at))[0]; if (w) w.status = "booked"; }
       save();
     },
+    async addAttendance(d, userId) { const L = D().bookings, b = L.find(x => x.class_date === d && x.user_id === userId); if (b) { b.status = "booked"; b.checked_in = true; } else L.push({ class_date: d, user_id: userId, status: "booked", checked_in: true, created_at: new Date().toISOString() }); save(); },
     async checkin(d, userId, val) { const b = D().bookings.find(x => x.class_date === d && x.user_id === userId); if (b) b.checked_in = val; save(); },
     async wods(from, to) { const me = D().profiles.find(p => p.id === D().me), now = new Date().toISOString(); return clone(D().wods.filter(w => w.class_date >= from && w.class_date <= to && (me && me.role === "coach" || !w.visible_at || new Date(w.visible_at).toISOString() <= now))); },
     async saveWod(w) { const L = D().wods, i = L.findIndex(x => x.class_date === w.class_date); if (i >= 0) L[i] = w; else L.push(w); save(); },

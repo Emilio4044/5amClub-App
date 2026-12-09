@@ -727,6 +727,8 @@
       <ul class="plain">${r.rows.filter(b => b.status === "booked" || b.status === "remote").sort((a, b) => (a.status === "remote") - (b.status === "remote")).map(b => { const ps = payOf(b.user_id);
         return `<li class="wrap${b.status === "remote" ? " rem" : ""}">${av(b.user_id)}<div class="grow"><div class="name">${esc(nameOf(b.user_id))}</div><div class="meta"><span class="pill ${ps.k}">${ps.l}</span>${b.status === "remote" ? ' <span class="pill acc">📹 Fuera · video</span>' : ""}</div></div>
         <div class="row"><button class="btn sm ${b.checked_in === true ? "" : "ghost"}" data-act="ci" data-id="${b.user_id}" data-v="1" aria-pressed="${b.checked_in === true}">${b.status === "remote" ? "Video ✓" : "Llegó"}</button><button class="btn sm ghost ${b.checked_in === false ? "badbtn" : ""}" data-act="ci" data-id="${b.user_id}" data-v="0" aria-pressed="${b.checked_in === false}">${b.status === "remote" ? "Sin video" : "No llegó"}</button></div></li>`; }).join("") || '<li class="empty">Nadie ha reservado.</li>'}</ul>
+      ${d <= t ? (() => { const inList = new Set(r.rows.filter(b => b.status === "booked" || b.status === "remote").map(b => b.user_id)), L = members().filter(m => !inList.has(m.id)).sort((a, b) => nameOf(a.id).localeCompare(nameOf(b.id)));
+        return L.length ? `<form id="addAttForm" class="row" data-d="${d}"><select id="aaU" aria-label="Miembro"><option value="">＋ Vino sin reservar…</option>${L.map(m => `<option value="${m.id}">${esc(fullName(m))}</option>`).join("")}</select><button class="btn sm" type="submit">Llegó</button></form>` : ""; })() : ""}
       ${r.wait.length ? `<p class="eyebrow m0">Lista de espera</p>${r.wait.map((id, i) => `<div class="meta">${i + 1}. ${esc(nameOf(id))}</div>`).join("")}` : ""}
       <p class="sub m0">Llegó suma 10 puntos; reservar y no llegar resta 5. 📹 Fuera: quien hace el workout en otro lado y te manda video; “Video ✓” cuenta igual que “Llegó” (no ocupa lugar en la clase). Los miembros ven que tienen hasta las 22:00 del día siguiente para mandarlo.</p></div>
     <div class="card"><h2>Entrenamiento del ${R.fmtD(d)}</h2><form id="wodForm" class="col" data-d="${d}" data-draft="wod-${d}">
@@ -1083,6 +1085,7 @@
         return act(async () => { const blob = file ? await resizeImage(file, api.mode === "demo" ? 800 : 1280) : null; await api.addPost(text, blob); }, "Publicado"); }
       case "qForm": return act(() => api.ask(val("qIn")), "Pregunta enviada");
       case "chatForm": { const body = val("chatIn"); return act(() => api.sendMessage(f.dataset.member, body), "Mensaje enviado ✓"); }
+      case "addAttForm": { const uid = val("aaU"); if (!uid) return toast("Elige a quién agregar", true); return act(() => api.addAttendance(f.dataset.d, uid), first(uid) + " · llegó ✓ (puntos y racha)"); }
       case "ccForm": { const n = val("ccN"); return act(() => api.setClassCoach(f.dataset.d, n && n.toLowerCase() !== C.COACH.toLowerCase() ? n : null), n ? "Coach guardado: " + n : "Coach: " + C.COACH); }
       case "wodForm": {
         const items = val("wI").split("\n").map(l => l.trim()).filter(Boolean).map(l => { const i = l.lastIndexOf(","); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l, ""]; });
