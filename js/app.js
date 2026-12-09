@@ -152,11 +152,11 @@
   // ---------- Resultados ----------
   // Lo que el coach decide que registran los miembros al final (WT = opción para el coach, RT = lo que ve el miembro)
   const WT = { amrap: "Rondas + reps (AMRAP)", rounds: "Solo rondas", time: "Tiempo (por tiempo, con time cap)", reps: "Repeticiones totales", emom: "Intervalos completados (EMOM)", weight: "Peso máximo (kg)", none: "Nada (pilates, estiramiento, movilidad)" };
-  const RT = { amrap: "rondas completas + reps extra", rounds: "rondas completas", time: "tu tiempo (o lo que te faltó si llegaste al time cap)", reps: "repeticiones totales", emom: "intervalos completados", weight: "peso máximo en kg" };
+  const RT = { amrap: "rondas completas + reps extra", rounds: "rondas completas", time: "tu tiempo (min y seg)", reps: "repeticiones totales", emom: "intervalos completados", weight: "peso máximo en kg" };
   const scoreHint = w => w && w.type !== "none" ? `<p class="scorehint m0">📝 Al final registras: <b>${esc(w.score_label || RT[w.type] || RT.amrap)}</b>${w.type === "time" && w.cap ? ` · time cap ${w.cap} min` : ""}</p>` : "";
   const scoreText = r => {
     const x = r.data || {}, t = r.type || "amrap";
-    if (t === "time") return x.done ? Math.floor(x.time / 60) + ":" + String(x.time % 60).padStart(2, "0") : "Time cap · faltaron " + (x.missR || 0) + " rondas" + (x.missP ? " + " + x.missP + " reps" : "");
+    if (t === "time") return x.done ? Math.floor(x.time / 60) + ":" + String(x.time % 60).padStart(2, "0") : "Time cap" + (x.missR ? " · faltaron " + x.missR + " rondas" + (x.missP ? " + " + x.missP + " reps" : "") : x.missP ? " · faltaron " + x.missP + " reps" : "");
     if (t === "emom") return x.intervals + " intervalos" + (x.total ? " · " + x.total + " reps" : "");
     if (t === "reps") return x.total + " reps";
     if (t === "rounds") return x.rounds + " rondas";
@@ -172,18 +172,21 @@
     if (t === "weight") return (b.kg || 0) - (a.kg || 0);
     return b.rounds - a.rounds || (b.reps || 0) - (a.reps || 0);
   };
-  const resFields = (t, cap, label) => (label ? `<div class="full scorehint">📝 ${esc(label)}</div>` : "") + resFields0(t, cap, label);
-  const resFields0 = (t, cap, label) => {
-    if (t === "rounds") return `<label class="full">${esc(label ? "Rondas" : "Rondas completas")}<input id="fR" type="number" inputmode="numeric" min="0" max="200" required></label>`;
-    if (t === "weight") return `<label class="full">Peso en kg<input id="fK" type="number" inputmode="decimal" min="0" max="500" step="0.5" required></label>`;
+  const resFields = (t, cap, label) => (label ? `<div class="full scorehint">📝 ${esc(label)}</div>` : "") + resFields0(t, cap);
+  // Campo de número con la unidad ya escrita al lado: el miembro solo escribe la cifra
+  const numIn = (id, unit, o = {}) => `<label class="full numin"><span class="nl">${o.lbl || ""}</span><span class="nrow"><input id="${id}" type="number" inputmode="${o.dec ? "decimal" : "numeric"}" min="0" max="${o.max || 999}"${o.dec ? ' step="0.5"' : ""}${o.req === false ? "" : " required"} placeholder="0"><b>${unit}</b></span></label>`;
+  const resFields0 = (t, cap) => {
     if (t === "time") return `<div class="full meta">Time cap: ${cap ? cap + " min" : "sin definir"}</div>
-      <label class="full">¿Terminaste antes del time cap?<select id="fDone"><option value="1">Sí, terminé</option><option value="0">No, me faltó</option></select></label>
-      <div id="gDone" class="grid2 full"><label>Minutos<input id="fMin" type="number" inputmode="numeric" min="0" max="120" value="0"></label><label>Segundos<input id="fSec" type="number" inputmode="numeric" min="0" max="59" value="0"></label></div>
-      <div id="gMiss" class="grid2 full" hidden><label>Rondas que faltaron<input id="fMR" type="number" inputmode="numeric" min="0" max="40" value="1"></label><label>Reps que faltaron<input id="fMP" type="number" inputmode="numeric" min="0" max="300" value="0"></label></div>`;
-    if (t === "emom") return `<label>Intervalos completados<input id="fI" type="number" inputmode="numeric" min="0" max="60" value="0"></label><label>Reps totales (opcional)<input id="fT" type="number" inputmode="numeric" min="0" max="2000"></label>`;
-    if (t === "reps") return `<label class="full">${esc(label ? "Total" : "Repeticiones totales")}<input id="fT" type="number" inputmode="numeric" min="0" max="5000" required></label>`;
-    return `<label>Rondas completas<input id="fR" type="number" inputmode="numeric" min="0" max="40" value="5" required></label><label>Reps extra<input id="fP" type="number" inputmode="numeric" min="0" max="200" value="0"></label>`;
+      <div id="gDone" class="full numin"><span class="nl">Tu tiempo</span><span class="nrow"><input id="fMin" type="number" inputmode="numeric" min="0" max="120" placeholder="0"><b>min</b><input id="fSec" type="number" inputmode="numeric" min="0" max="59" placeholder="0"><b>seg</b></span></div>
+      <label class="full chk"><input id="fCapHit" type="checkbox"> Llegué al time cap sin terminar</label>
+      <div id="gMiss" class="full" hidden>${numIn("fMP", "reps me faltaron", { lbl: "¿Cuántas reps te faltaron en total?", max: 2000, req: false })}</div>`;
+    if (t === "emom") return numIn("fI", "intervalos", { lbl: "Intervalos completados", max: 60 });
+    if (t === "reps") return numIn("fT", "repeticiones", { lbl: "Repeticiones totales", max: 5000 });
+    if (t === "rounds") return numIn("fR", "rondas", { lbl: "Rondas completas", max: 200 });
+    if (t === "weight") return numIn("fK", "kg", { lbl: "Peso máximo", max: 500, dec: true });
+    return numIn("fR", "rondas", { lbl: "Rondas completas", max: 200 }) + numIn("fP", "reps extra", { lbl: "+ reps de la ronda que no terminaste", max: 300, req: false });
   };
+
   // Calentamiento y workout siempre por separado
   // ---------- Coach de cada clase (invitado o el coach principal) ----------
   const coachOf = d => { const c = (D.coaches || []).find(x => x.class_date === d); return c ? c.name : null; };
@@ -1027,7 +1030,7 @@
 
   document.addEventListener("change", e => {
     if (e.target.id === "demoWho") { api.demoSwitch(e.target.value); ui.side = e.target.value === "coach" ? "coach" : "member"; return boot(); }
-    if (e.target.id === "fDone") { const done = e.target.value === "1"; $("#gDone").hidden = !done; $("#gMiss").hidden = done; }
+    if (e.target.id === "fCapHit") { const hit = e.target.checked; $("#gDone").hidden = hit; $("#gMiss").hidden = !hit; }
     if (e.target.id === "postImg") { const f = e.target.files[0]; $("#postImgName").textContent = f ? f.name : ""; }
   });
 
@@ -1068,7 +1071,7 @@
       }
       case "resForm": {
         const type = f.dataset.type; let data;
-        if (type === "time") { const done = val("fDone") === "1"; data = done ? { done: true, time: (num("fMin") || 0) * 60 + (num("fSec") || 0) } : { done: false, missR: num("fMR") || 0, missP: num("fMP") || 0 }; }
+        if (type === "time") { const done = !$("#fCapHit").checked; if (done && !(num("fMin") || num("fSec"))) return toast("Escribe tu tiempo", true); data = done ? { done: true, time: (num("fMin") || 0) * 60 + (num("fSec") || 0) } : { done: false, missR: 0, missP: num("fMP") || 0 }; }
         else if (type === "emom") data = { intervals: num("fI") || 0, total: num("fT") || 0 };
         else if (type === "reps") data = { total: num("fT") || 0 };
         else if (type === "rounds") data = { rounds: num("fR") || 0 };
