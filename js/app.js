@@ -430,7 +430,10 @@
     const mine = D.results.find(x => x.user_id === ME.id && x.class_date === t);
     const best = D.results.filter(x => x.class_date === t && x.shared && x.type === (wt && wt.type)).sort(scoreCmp).slice(0, 5);
     const wk = myCheckins().filter(d => d >= R.weekStart(t)).length;
-    return `<div><p class="eyebrow">${R.DOW[R.parse(t).getDay()]} ${R.fmt(t)}</p><h1>Buenos días, ${esc((ME.name || "").split(" ")[0])}</h1></div>
+    return `<div><p class="eyebrow">${R.DOW[R.parse(t).getDay()]} ${R.fmt(t)}</p><h1>Buenos días, ${esc(nickOf(ME.id) || (ME.name || "").split(" ")[0])}</h1></div>
+    ${(() => { const N = newPosts(); if (!N.length) return ""; const c = N.filter(p => prof(p.user_id).role === "coach").sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+      if (c) return `<div class="card accent tap" data-act="goFeed"><h2>📢 ${esc(nameOf(c.user_id))} publicó en el muro</h2><p class="m0 clamp3">${esc(c.text || "📷 Foto")}</p><div class="row between"><span class="meta">${R.ago(c.created_at)}${N.length > 1 ? " · " + plural(N.length, "publicación nueva", "publicaciones nuevas") : ""}</span><button class="btn sm" data-act="goFeed">Ver en el muro</button></div></div>`;
+      return `<div class="card tap" data-act="goFeed"><div class="row between"><span>💬 ${plural(N.length, "publicación nueva", "publicaciones nuevas")} en el muro</span><button class="btn ghost sm" data-act="goFeed">Ver</button></div></div>`; })()}
     ${(() => { const F = window.FRASES || []; if (!F.length) return ""; const n = Math.round((R.parse(t) - R.parse("2026-01-01")) / 864e5); return `<div class="frase"><span class="eyebrow">Frase del día</span><p class="m0">“${esc(F[((n % F.length) + F.length) % F.length])}”</p></div>`; })()}
     ${payDue() ? payBanner() + payInfo() : ""}
     ${D.mine.filter(b => b.status === "remote" && b.checked_in == null && b.class_date <= t && b.class_date !== tm && vidOpen(b.class_date)).map(b => `<div class="card accent"><h2>📹 Manda tu video</h2><p class="sub m0">Hiciste el workout del ${R.fmtD(b.class_date)} fuera. Mándale tu video a ${esc(C.COACH)} para que cuente: mismos puntos y tu racha sigue.</p><p class="deadline m0">⏰ Tienes hasta el <b>${vidDeadlineTxt(b.class_date)}</b>.</p><a class="btn" href="${waVideo(b.class_date)}" target="_blank" rel="noopener">📹 Mandar video a ${esc(C.COACH)}</a></div>`).join("")}
@@ -516,11 +519,11 @@
   };
 
   function feedHTML() {
-    const posts = D.posts.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+    const posts = D.posts.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)), fresh = new Set(newPosts().map(p => p.id));
     return `<div class="card"><h2>Publicar</h2><form id="postForm" class="col"><textarea id="postIn" placeholder="¿Cómo te fue hoy?" maxlength="500" required></textarea>
       <div class="row between wrap"><label class="filelbl">📷 Foto<input id="postImg" type="file" accept="image/*"></label><span id="postImgName" class="meta"></span><button class="btn sm" type="submit">Publicar</button></div></form></div>
     ${posts.map(p => { const liked = p.likes.includes(ME.id), mine = p.user_id === ME.id;
-      return `<div class="card post"><div class="row">${av(p.user_id)}<div class="grow"><div class="name">${esc(nameOf(p.user_id))}${prof(p.user_id).role === "coach" ? " · coach" : ""}</div><div class="meta">${R.ago(p.created_at)}</div></div>${p.pinned ? '<span class="pill acc">Fijado</span>' : ""}</div>
+      return `<div class="card post${fresh.has(p.id) ? " fresh" : ""}">${fresh.has(p.id) ? '<span class="pill acc newtag">Nuevo</span>' : ""}<div class="row">${av(p.user_id)}<div class="grow"><div class="name">${esc(nameOf(p.user_id))}${prof(p.user_id).role === "coach" ? " · coach" : ""}</div><div class="meta">${R.ago(p.created_at)}</div></div>${p.pinned ? '<span class="pill acc">Fijado</span>' : ""}</div>
       <div class="pre">${esc(p.text)}</div>${p.img ? `<img src="${esc(p.img)}" alt="Foto de ${esc(nameOf(p.user_id))}" loading="lazy">` : ""}
       <div class="acts"><button data-act="like" data-id="${p.id}" data-on="${liked ? 0 : 1}" aria-pressed="${liked}">${liked ? "♥" : "♡"} ${p.likes.length}</button><span class="meta">${plural(p.comments.length, "comentario", "comentarios")}</span>
         ${isCoach() ? `<button data-act="pin" data-id="${p.id}" data-on="${p.pinned ? 0 : 1}">${p.pinned ? "Desfijar" : "Fijar"}</button>` : ""}${mine || isCoach() ? `<button data-act="delPost" data-id="${p.id}">Borrar</button>` : ""}</div>
@@ -538,6 +541,12 @@
   const seenKey = conv => "5am-seen-" + ME.id + "-" + conv;
   const seenAt = conv => { try { return localStorage.getItem(seenKey(conv)) || ""; } catch (e) { return ""; } };
   const unreadIn = conv => D.messages.filter(m => m.member_id === conv && m.sender_id !== ME.id && (hasReadCol() ? !m.read_at : m.created_at > seenAt(conv)));
+  // Muro: publicaciones nuevas desde la última vez que el miembro lo abrió (por dispositivo)
+  const FEED_SEEN = "5am-feed-seen";
+  const feedSeen = () => { try { const v = localStorage.getItem(FEED_SEEN); if (v) return v; } catch (e) { } return new Date(Date.now() - 3 * 864e5).toISOString(); };
+  const newPosts = () => (D && D.posts || []).filter(p => p.user_id !== ME.id && p.created_at > feedSeen());
+  function markFeedSeen() { const last = (D.posts || []).reduce((m, p) => p.created_at > m ? p.created_at : m, ""), now = new Date().toISOString(); try { localStorage.setItem(FEED_SEEN, last > now ? last : now); } catch (e) { } }
+  const comCount = () => unreadTotal() + (coachSide() ? 0 : newPosts().length);
   const unreadTotal = () => isCoach() && coachSide() ? members().reduce((n, m) => n + unreadIn(m.id).length, 0) : unreadIn(ME.id).length;
   function markSeen(conv) {
     const L = unreadIn(conv); if (!L.length) return;
@@ -548,7 +557,7 @@
   }
   const dot = n => n ? `<i class="dot" aria-label="${n} sin leer">${n > 9 ? "9+" : n}</i>` : "";
   function updateBadges() {
-    const n = unreadTotal(), b = document.querySelector('nav [data-tab="comunidad"]');
+    const n = comCount(), b = document.querySelector('nav [data-tab="comunidad"]');
     if (b) { const d = b.querySelector(".dot"); if (d) d.remove(); if (n) b.insertAdjacentHTML("beforeend", dot(n)); }
   }
 
@@ -560,7 +569,7 @@
     <form id="chatForm" class="row" data-member="${esc(memberId)}"><input id="chatIn" placeholder="Mensaje" maxlength="1000" required autocomplete="off"><button class="btn sm" type="submit">Enviar</button></form>`;
   }
   M.comunidad = () => {
-    const seg = `<div class="seg"><button data-act="com" data-v="feed" aria-pressed="${ui.com === "feed"}">Muro</button><button data-act="com" data-v="dudas" aria-pressed="${ui.com === "dudas"}">Dudas</button><button data-act="com" data-v="coach" aria-pressed="${ui.com === "coach"}">${esc(C.COACH)}${unreadIn(ME.id).length ? " (" + unreadIn(ME.id).length + ")" : ""}</button></div>`;
+    const seg = `<div class="seg"><button data-act="com" data-v="feed" aria-pressed="${ui.com === "feed"}">Muro${ui.com !== "feed" && newPosts().length ? " (" + newPosts().length + ")" : ""}</button><button data-act="com" data-v="dudas" aria-pressed="${ui.com === "dudas"}">Dudas</button><button data-act="com" data-v="coach" aria-pressed="${ui.com === "coach"}">${esc(C.COACH)}${unreadIn(ME.id).length ? " (" + unreadIn(ME.id).length + ")" : ""}</button></div>`;
     if (ui.com === "dudas") return `<div><h1>Comunidad</h1></div>${seg}${dudasHTML()}`;
     if (ui.com === "coach") return `<div><h1>Comunidad</h1></div>${seg}
       <div class="card"><h2>Chat con ${esc(C.COACH)}</h2>${chatHTML(ME.id)}</div>
@@ -888,12 +897,13 @@
     const pend = D.profiles.filter(p => p.role === "pending" && p.name).length;
     $("#hdrSub").textContent = coach ? "Panel del coach" : "Funcional · 5:30 am";
     $("#roleSw").innerHTML = isCoach() ? `<button data-act="side" data-v="member" aria-pressed="${!coach}">Miembro</button><button data-act="side" data-v="coach" aria-pressed="${coach}">Coach</button>` : "";
-    nav.innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" ${k === cur ? 'aria-current="page"' : ""}>${ICON[k === "comunidad" ? "comunidad" : k]}<span>${l}${k === "altas" && pend ? " (" + pend + ")" : ""}</span>${k === "comunidad" ? dot(unreadTotal()) : ""}${k === "clase" && coach ? dot(vidTodo().length) : ""}</button>`).join("");
+    nav.innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" ${k === cur ? 'aria-current="page"' : ""}>${ICON[k === "comunidad" ? "comunidad" : k]}<span>${l}${k === "altas" && pend ? " (" + pend + ")" : ""}</span>${k === "comunidad" ? dot(comCount()) : ""}${k === "clase" && coach ? dot(vidTodo().length) : ""}</button>`).join("");
     const f = coach ? A[ui.atab] : M[ui.tab];
     try { v.innerHTML = f(); } catch (e) { console.error(e); v.innerHTML = `<div class="card"><p>Hubo un error al mostrar esta pantalla.</p><pre class="meta">${esc(e.message)}</pre></div>`; }
     const ch = $("#chat"); if (ch) { ch.scrollTop = ch.scrollHeight; markSeen(coach ? ui.chat : ME.id); }
     window.scrollTo(0, same ? y : 0);
     try { restoreDrafts(); } catch (e) { console.warn(e); }
+    if (s === "app" && !coach && ui.tab === "comunidad" && ui.com === "feed" && newPosts().length) { markFeedSeen(); setTimeout(updateBadges, 0); }
     try { payPopup(); } catch (e) { console.warn(e); }
   }
   function stage() {
@@ -943,6 +953,7 @@
       case "side": ui.side = v; return render();
       case "rk": ui.rk = v; return render();
       case "com": ui.com = v; return render();
+      case "goFeed": ui.tab = "comunidad"; ui.com = "feed"; return render();
       case "acom": ui.acom = v; ui.chat = null; return render();
       case "pf": ui.pf = v; return render();
       case "bm": ui.bm = v; return render();
