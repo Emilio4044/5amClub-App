@@ -506,3 +506,8 @@ alter table public.club_config add column if not exists pay_holder text;
 alter table public.club_config add column if not exists pay_price  numeric;
 alter table public.club_config drop constraint if exists club_config_pay_clabe_check;
 alter table public.club_config add constraint club_config_pay_clabe_check check (pay_clabe is null or pay_clabe ~ '^[0-9]{18}$');
+
+-- ---------- Paso 13: apodo ----------
+alter table public.profiles add column if not exists nickname text;
+alter table public.profiles drop constraint if exists profiles_nickname_len;
+alter table public.profiles add constraint profiles_nickname_len check (nickname is null or char_length(nickname) <= 30);

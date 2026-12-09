@@ -101,6 +101,7 @@ window.makeDemoApi = function () {
     async signOut() { D().loggedIn = false; save(); },
 
     async profile() { return clone(D().profiles.find(p => p.id === meId())); },
+    async setNickname(id, nickname) { Object.assign(D().profiles.find(p => p.id === id), { nickname }); save(); },
     async updateProfile(patch) { Object.assign(D().profiles.find(p => p.id === meId()), patch); save(); },
     async profiles() { const c = isCoach(); return clone(D().profiles.filter(p => c || p.id === meId() || ["member", "coach"].includes(p.role))); },
     async setRole(id, role) { D().profiles.find(p => p.id === id).role = role; save(); },

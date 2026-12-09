@@ -33,10 +33,14 @@
   const isCoach = () => ME && ME.role === "coach";
   const coachSide = () => isCoach() && ui.side === "coach";
   const prof = id => (D && D.profiles.find(p => p.id === id)) || { id, name: "Miembro", color: "#6f6a61", level: "" };
-  const nameOf = id => id === ME.id ? (ME.name || "Tú") : (prof(id).name || "Miembro");
-  const first = id => id === ME.id ? "Tú" : (prof(id).name || "Miembro").split(" ")[0];
+  // Apodo: si el miembro tiene uno, es el nombre que ven todos (reservas, ranking, muro)
+  const nickOf = id => String(((id === ME.id ? ME : prof(id)) || {}).nickname || "").trim();
+  const nickOk = () => !C.SUPABASE_URL || !!(ME && "nickname" in ME);
+  const nameOf = id => nickOf(id) || (id === ME.id ? (ME.name || "Tú") : (prof(id).name || "Miembro"));
+  const first = id => id === ME.id ? "Tú" : nickOf(id) || (prof(id).name || "Miembro").split(" ")[0];
+  const fullName = p => p.nickname && String(p.nickname).trim() ? `${p.name || ""} “${String(p.nickname).trim()}”` : (p.name || "Miembro");
   const initials = n => String(n || "?").split(" ").filter(Boolean).map(w => w[0]).slice(0, 2).join("").toUpperCase();
-  const av = (id, size) => { const p = prof(id); return `<div class="av" style="background:${esc(p.color || "#6f6a61")}${size ? `;width:${size}px;height:${size}px;font-size:${Math.round(size * .36)}px` : ""}">${esc(initials(p.name))}</div>`; };
+  const av = (id, size) => { const p = prof(id); return `<div class="av" style="background:${esc(p.color || "#6f6a61")}${size ? `;width:${size}px;height:${size}px;font-size:${Math.round(size * .36)}px` : ""}">${esc(initials(p.nickname || p.name))}</div>`; };
   const members = () => D.profiles.filter(p => p.role === "member");
   const ms = id => D.memberships.find(m => m.user_id === id) || null;
   const payOf = id => R.payState((ms(id) || {}).paid_until);
@@ -501,7 +505,7 @@
 
   M.ranking = () => {
     const b = board(ui.rk), meI = b.findIndex(m => m.id === ME.id);
-    const show = m => m.id === ME.id ? m.name + " (tú)" : m.hide_rank ? "Miembro oculto" : m.name;
+    const show = m => m.id === ME.id ? nameOf(m.id) + " (tú)" : m.hide_rank ? "Miembro oculto" : nameOf(m.id);
     return `<div><h1>Ranking</h1><p class="sub">${ui.rk === "semana" ? "Se reinicia cada lunes" : R.MONTHS[new Date().getMonth()] + " · se reinicia cada mes"}</p></div>
     <div class="seg"><button data-act="rk" data-v="semana" aria-pressed="${ui.rk === "semana"}">Semana</button><button data-act="rk" data-v="mes" aria-pressed="${ui.rk === "mes"}">Mes</button></div>
     ${meI >= 0 ? `<div class="card"><div class="row between"><div><p class="eyebrow">Tu posición</p><span class="big">#${meI + 1}</span> <span class="meta">de ${b.length}</span></div><div class="right"><p class="eyebrow">Puntos</p><span class="big">${b[meI].p}</span></div></div>
@@ -606,7 +610,7 @@
     const badges = [["Primera clase", ci.length >= 1], ["10 clases", ci.length >= 10], ["25 clases", ci.length >= 25], ["50 clases", ci.length >= 50], ["100 clases", ci.length >= 100],
       ["Racha de 6", st.n >= 6], ["Racha de 12", st.n >= 12], ["Racha de 24", st.n >= 24], ["Mes completo", month >= 12], ["Primer pilates", ci.some(R.isYoga)], ["Primer resultado", hasRes], ["Madrugador", true]];
     const bd = D.myBd;
-    return `<div class="row">${av(ME.id, 60)}<div><h1>${esc(ME.name)}</h1><p class="sub">${esc(ME.level || "")} · miembro desde ${R.MONTHS[new Date(ME.created_at).getMonth()]} ${new Date(ME.created_at).getFullYear()}</p></div></div>
+    return `<div class="row">${av(ME.id, 60)}<div><h1>${esc(fullName(ME))}</h1><p class="sub">${esc(ME.level || "")} · miembro desde ${R.MONTHS[new Date(ME.created_at).getMonth()]} ${new Date(ME.created_at).getFullYear()}</p></div></div>
     <div class="kpis"><div class="kpi"><p class="eyebrow">Clases</p><span class="big">${ci.length}</span><span class="meta">en total</span></div><div class="kpi"><p class="eyebrow">Este mes</p><span class="big">${month}</span><span class="meta">clases</span></div>
       <div class="kpi"><p class="eyebrow">Racha</p><span class="big">${st.n} 🔥</span><span class="meta">clases seguidas</span></div><div class="kpi"><p class="eyebrow">Ranking mes</p><span class="big">${pos ? "#" + pos : "—"}</span></div></div>
     ${isCoach() ? "" : `<div class="card"><div class="row between"><h2>Pago (${R.PACK} clases)</h2><span class="pill ${ps.k}">${ps.l}</span></div>${payBanner()}<button class="btn ghost" data-act="pf" data-v="pagos">💳 Ver datos de pago</button>
@@ -614,6 +618,7 @@
     <div class="card"><div class="row between"><h2>Logros</h2><span class="meta">${badges.filter(x => x[1]).length} de ${badges.length}</span></div><div class="badges">${badges.map(([n, ok]) => `<span class="pill ${ok ? "acc" : "mute"}">${ok ? "✓ " : ""}${n}</span>`).join("")}</div></div>
     <div class="card"><h2>Mis datos</h2><form id="meForm" class="col">
       <label>Nombre<input id="meN" value="${esc(ME.name)}" maxlength="60" required></label>
+      ${nickOk() ? `<label>Apodo (como te conocen en el club)<input id="meK" value="${esc(ME.nickname || "")}" maxlength="30" placeholder="ej. Pepe, La Güera, Chuy"></label><p class="sub m0">Si pones un apodo, es el nombre que ven todos en reservas, ranking y muro.</p>` : ""}
       <label>Celular (WhatsApp)<input id="meT" value="${esc(ME.phone)}" maxlength="20"></label>
       <label>Nivel<select id="meL">${["Principiante", "Intermedio", "Avanzado"].map(l => `<option ${ME.level === l ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label>En el ranking aparezco<select id="meH"><option value="0" ${ME.hide_rank ? "" : "selected"}>Con mi nombre</option><option value="1" ${ME.hide_rank ? "selected" : ""}>Oculto para los demás</option></select></label>
@@ -719,7 +724,7 @@
     <div class="kpis k3"><div class="kpi"><p class="eyebrow">Al corriente</p><span class="big okc">${c.ok}</span></div><div class="kpi"><p class="eyebrow">Cortesía</p><span class="big warnc">${c.warn}</span></div><div class="kpi"><p class="eyebrow">Bloqueados</p><span class="big badc">${c.bad}</span></div></div>
     <div class="card g0">${list.map(m => { const x = ms(m.id), pu = x && x.paid_until, ps = R.payState(pu), open = ui.payOpen === m.id, npu = R.newPaidUntil(pu);
       const info = !pu ? "Sin pago registrado" : ps.k === "ok" ? "Pagado hasta " + R.fmtD(pu) + " · " + plural(R.classesLeft(pu), "clase restante", "clases restantes") : ps.k === "warn" ? "Cortesía hasta " + R.fmtD(R.graceEnd(pu)) : "Bloqueado · terminó el " + R.fmt(pu);
-      return `<div class="day">${av(m.id)}<div class="grow"><div class="name">${esc(m.name)}</div><div class="meta">${info}</div></div><span class="pill ${ps.k}">${ps.l}</span>
+      return `<div class="day">${av(m.id)}<div class="grow"><div class="name">${esc(fullName(m))}</div><div class="meta">${info}</div></div><span class="pill ${ps.k}">${ps.l}</span>
         <div class="full row end wrap">${ps.k !== "ok" ? `<button class="btn ghost sm" data-act="remind" data-id="${m.id}">Copiar recordatorio</button>` : ""}<button class="btn sm ${open ? "ghost" : ""}" data-act="payOpen" data-id="${m.id}">${open ? "Cerrar" : "Registrar pago"}</button></div>
         ${open ? `<form class="payForm full col" data-id="${m.id}" data-pu="${npu}"><div class="grid2"><label>Forma de pago<select name="method"><option>Efectivo</option><option ${x && x.method === "Transferencia" ? "selected" : ""}>Transferencia</option></select></label><label>Monto (opcional)<input name="amount" type="number" inputmode="decimal" min="0" step="50" placeholder="MXN"></label></div>
           <p class="sub m0">Nuevo paquete: ${R.PACK} clases, pagado hasta el <b>${R.fmtD(npu)}</b>.</p><button class="btn" type="submit">Guardar pago</button></form>` : ""}</div>`; }).join("") || '<p class="empty">Aún no hay miembros.</p>'}</div>
@@ -775,11 +780,12 @@
     <div class="kpis"><div class="kpi"><p class="eyebrow">Miembros</p><span class="big">${L.length}/20</span><span class="meta">meta del club</span></div><div class="kpi"><p class="eyebrow">Al corriente</p><span class="big">${paid}/${L.length}</span></div>
       <div class="kpi"><p class="eyebrow">Asistencias</p><span class="big">${clubMonth()}</span><span class="meta">este mes · meta ${goal}</span></div><div class="kpi"><p class="eyebrow">Promedio</p><span class="big">${days.length ? (tot / days.length).toFixed(1) : "—"}</span><span class="meta">reservas por clase</span></div></div>
     <div class="card"><ul class="plain">${L.map(m => { const ps = payOf(m.id), st = streakOf(m.id), mc = monthCls(m.id), risk = st.n === 0 && mc < 4;
-      return `<li class="wrap">${av(m.id)}<div class="grow"><div class="name">${esc(m.name)}</div><div class="meta">${mc} clases este mes · racha ${st.n} clases${m.phone ? " · " + esc(m.phone) : ""}</div></div>
-        <div class="col end">${risk ? '<span class="pill warn">Revisar</span>' : ""}<span class="pill ${ps.k}">${ps.l}</span><button class="btn ghost sm" data-act="msgTo" data-id="${m.id}">Mensaje</button><button class="btn ghost sm" data-act="pwOpen" data-id="${m.id}">Contraseña</button><button class="btn ghost sm" data-act="emOpen" data-id="${m.id}">Emergencia</button><button class="btn ghost sm" data-act="bdOpen" data-id="${m.id}">Cumpleaños</button></div>
+      return `<li class="wrap">${av(m.id)}<div class="grow"><div class="name">${esc(fullName(m))}</div><div class="meta">${mc} clases este mes · racha ${st.n} clases${m.phone ? " · " + esc(m.phone) : ""}</div></div>
+        <div class="col end">${risk ? '<span class="pill warn">Revisar</span>' : ""}<span class="pill ${ps.k}">${ps.l}</span><button class="btn ghost sm" data-act="msgTo" data-id="${m.id}">Mensaje</button><button class="btn ghost sm" data-act="pwOpen" data-id="${m.id}">Contraseña</button>${nickOk() ? `<button class="btn ghost sm" data-act="nkOpen" data-id="${m.id}">Apodo</button>` : ""}<button class="btn ghost sm" data-act="emOpen" data-id="${m.id}">Emergencia</button><button class="btn ghost sm" data-act="bdOpen" data-id="${m.id}">Cumpleaños</button></div>
         ${bdLine(m.id)}${emLine(m.id)}
         ${ui.bdOpen === m.id ? bdForm(m.id) : ""}
         ${ui.emOpen === m.id ? emForm(m.id) : ""}
+        ${ui.nkOpen === m.id ? `<form class="nickForm full row" data-id="${m.id}"><input value="${esc(m.nickname || "")}" maxlength="30" placeholder="Apodo (vacío = sin apodo)" autocomplete="off" aria-label="Apodo"><button class="btn sm" type="submit">Guardar</button></form>` : ""}
         ${ui.pwOpen === m.id ? `<form class="resetPwForm full row" data-id="${m.id}"><input placeholder="Nueva contraseña (mín. 6)" minlength="6" maxlength="40" required autocomplete="off"><button class="btn sm" type="submit">Guardar</button></form>` : ""}</li>`; }).join("") || '<li class="empty">Aún no hay miembros.</li>'}</ul>
       <p class="sub m0">“Revisar” marca a quien lleva racha 0 y menos de 4 clases este mes.</p></div>
     <div class="card g0"><h2>Último mes</h2><p class="sub mb6">${plural(days.length, "clase", "clases")} · ${tot} reservas</p>${days.map(d => { const r = bk(d), came = r.rows.filter(b => b.checked_in === true).length, dt = R.parse(d);
@@ -798,7 +804,7 @@
     const last = {}; D.messages.forEach(m => last[m.member_id] = m);
     const convs = members().map(m => ({ m, l: last[m.id] })).sort((a, b) => (b.l ? b.l.created_at : "").localeCompare(a.l ? a.l.created_at : ""));
     return `<div><h1>Comunidad</h1></div>${seg}
-    <div class="card"><ul class="plain">${convs.map(({ m, l }) => `<li class="tap" data-act="chat" data-id="${m.id}">${av(m.id)}<div class="grow"><div class="name">${esc(m.name)}</div><div class="meta ellip">${l ? (l.sender_id === ME.id ? "Tú: " : "") + esc(l.body) : "Sin mensajes"}</div></div>${unreadIn(m.id).length ? `<span class="pill bad">${unreadIn(m.id).length} nuevo${unreadIn(m.id).length > 1 ? "s" : ""}</span>` : ""}</li>`).join("") || '<li class="empty">Aún no hay miembros.</li>'}</ul></div>`;
+    <div class="card"><ul class="plain">${convs.map(({ m, l }) => `<li class="tap" data-act="chat" data-id="${m.id}">${av(m.id)}<div class="grow"><div class="name">${esc(fullName(m))}</div><div class="meta ellip">${l ? (l.sender_id === ME.id ? "Tú: " : "") + esc(l.body) : "Sin mensajes"}</div></div>${unreadIn(m.id).length ? `<span class="pill bad">${unreadIn(m.id).length} nuevo${unreadIn(m.id).length > 1 ? "s" : ""}</span>` : ""}</li>`).join("") || '<li class="empty">Aún no hay miembros.</li>'}</ul></div>`;
   };
 
   A.eventos = () => {
@@ -833,6 +839,7 @@
   const regView = () => `${brandHead("Únete al club")}
     <div class="card"><h2>Tu registro</h2><form id="regForm" class="col">
       <label>Nombre completo<input id="rgN" required maxlength="60" placeholder="Nombre y apellido"></label>
+      ${nickOk() ? `<label>Apodo (opcional)<input id="rgK" maxlength="30" placeholder="Como te conocen en el club"></label>` : ""}
       <label>Celular (WhatsApp)<input id="rgT" required maxlength="20" inputmode="tel" placeholder="33 0000 0000"></label>
       <label>Tu objetivo<input id="rgG" maxlength="80" placeholder="ej. constancia, bajar de peso, correr 10K"></label>
       <label>Nivel<select id="rgL"><option>Principiante</option><option>Intermedio</option><option>Avanzado</option></select></label>
@@ -989,6 +996,7 @@
       case "bdOpen": ui.bdOpen = ui.bdOpen === id ? null : id; return render();
       case "emOpen": ui.emOpen = ui.emOpen === id ? null : id; return render();
       case "pwOpen": ui.pwOpen = ui.pwOpen === id ? null : id; return render();
+      case "nkOpen": ui.nkOpen = ui.nkOpen === id ? null : id; return render();
       case "recheck": return boot();
       case "demoReset": api.demoReset(); return boot().then(() => toast("Demo reiniciada"));
     }
@@ -1026,8 +1034,8 @@
         if (a !== b) return toast("Las contraseñas no coinciden");
         return act(async () => { await api.changePassword(a); f.reset(); }, "Contraseña cambiada");
       }
-      case "regForm": return act(async () => { await api.updateProfile({ name: val("rgN"), phone: val("rgT"), goal: val("rgG"), level: val("rgL") }); ME = await api.profile(); }, "Solicitud enviada");
-      case "meForm": return act(() => api.updateProfile({ name: val("meN"), phone: val("meT"), level: val("meL"), hide_rank: val("meH") === "1" }), "Datos guardados");
+      case "regForm": return act(async () => { await api.updateProfile(Object.assign({ name: val("rgN"), phone: val("rgT"), goal: val("rgG"), level: val("rgL") }, nickOk() ? { nickname: val("rgK").trim() || null } : {})); ME = await api.profile(); }, "Solicitud enviada");
+      case "meForm": return act(() => api.updateProfile(Object.assign({ name: val("meN"), phone: val("meT"), level: val("meL"), hide_rank: val("meH") === "1" }, nickOk() ? { nickname: val("meK").trim() || null } : {})), "Datos guardados");
       case "bdayForm": return act(() => api.saveBirthday(val("bdY"), val("bdV") === "1"), "Cumpleaños guardado");
       case "wsForm": {
         const row = { class_date: f.dataset.d, hr_avg: num("wsA"), hr_max: num("wsM"), kcal: num("wsK"), minutes: num("wsT") };
@@ -1073,6 +1081,10 @@
     if (f.classList.contains("emForm")) {
       const uid = f.dataset.id, n = f.elements.n.value.trim(), t = f.elements.t.value.trim();
       return act(async () => { await api.saveEmergency(uid, n, t); ui.emOpen = null; }, n || t ? "Contacto de emergencia guardado" : "Contacto de emergencia borrado");
+    }
+    if (f.classList.contains("nickForm")) {
+      const v = f.querySelector("input").value.trim(), uid = f.dataset.id;
+      return act(async () => { await api.setNickname(uid, v || null); ui.nkOpen = null; }, v ? "Apodo guardado" : "Apodo borrado");
     }
     if (f.classList.contains("resetPwForm")) {
       const pw = f.querySelector("input").value.trim(), uid = f.dataset.id;

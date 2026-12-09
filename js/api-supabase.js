@@ -34,6 +34,7 @@ window.makeSupabaseApi = function (C) {
     async profile() { return ok(await sb.from("profiles").select("*").eq("id", uid).single()); },
     async updateProfile(patch) { ok(await sb.from("profiles").update(patch).eq("id", uid)); },
     async profiles() { return ok(await sb.from("profiles").select("*").order("name")); },
+    async setNickname(id, nickname) { ok(await sb.from("profiles").update({ nickname }).eq("id", id)); },
     async setRole(id, role) { ok(await sb.from("profiles").update({ role }).eq("id", id)); },
 
     // ---------- Pagos ----------
