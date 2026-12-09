@@ -221,3 +221,4 @@ ul.plain li.wrap.rem>.row{flex:1 1 100%;justify-content:flex-end}
 .clabe b{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .card.payalert{border-color:var(--bad);background:var(--bad-soft)}
 .card.payalert h2{color:var(--bad)}
+.draftnote{font-size:14px;color:var(--warn);display:flex;align-items:center;gap:8px;flex-wrap:wrap}

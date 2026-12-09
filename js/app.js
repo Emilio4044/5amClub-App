@@ -45,6 +45,21 @@
 
   function toast(t, long) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, long ? 4200 : 2400); }
   function copy(text) { try { navigator.clipboard.writeText(text).then(() => toast("Copiado"), () => toast(text, true)); } catch (e) { toast(text, true); } }
+  // Borradores: lo escrito en un formulario no se pierde al salir de la app o cuando la app se actualiza
+  const DRAFT = "5am-draft:";
+  const draftKey = f => f && f.dataset.draft ? DRAFT + f.dataset.draft : null;
+  function saveDraft(f) { const k = draftKey(f); if (!k) return; const o = {}; f.querySelectorAll("input[id],textarea[id],select[id]").forEach(x => { o[x.id] = x.value; }); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { } }
+  function clearDraft(name) { try { localStorage.removeItem(DRAFT + name); } catch (e) { } }
+  function restoreDrafts() {
+    document.querySelectorAll("form[data-draft]").forEach(f => {
+      let o = null; try { o = JSON.parse(localStorage.getItem(draftKey(f))); } catch (e) { } if (!o) return;
+      let changed = false;
+      for (const [id, v] of Object.entries(o)) { const x = document.getElementById(id); if (x && f.contains(x) && x.value !== v) { x.value = v; changed = true; } }
+      if (!changed) { clearDraft(f.dataset.draft); return; }
+      if (!f.querySelector(".draftnote")) f.insertAdjacentHTML("beforeend", `<p class="draftnote m0">✏️ Borrador sin guardar (se conserva aunque salgas de la app). <button type="button" class="btn ghost sm" data-act="draftDel" data-v="${esc(f.dataset.draft)}">Descartar</button></p>`);
+    });
+  }
+  ["input", "change"].forEach(ev => document.addEventListener(ev, e => { const f = e.target && e.target.closest ? e.target.closest("form[data-draft]") : null; if (f) saveDraft(f); }));
   async function act(fn, okMsg) {
     if (busy) return; busy = true; document.body.classList.add("busy");
     try { await fn(); await refresh(); render(); if (okMsg) toast(okMsg); }
@@ -687,7 +702,7 @@
         <div class="row"><button class="btn sm ${b.checked_in === true ? "" : "ghost"}" data-act="ci" data-id="${b.user_id}" data-v="1" aria-pressed="${b.checked_in === true}">${b.status === "remote" ? "Video ✓" : "Llegó"}</button><button class="btn sm ghost ${b.checked_in === false ? "badbtn" : ""}" data-act="ci" data-id="${b.user_id}" data-v="0" aria-pressed="${b.checked_in === false}">${b.status === "remote" ? "Sin video" : "No llegó"}</button></div></li>`; }).join("") || '<li class="empty">Nadie ha reservado.</li>'}</ul>
       ${r.wait.length ? `<p class="eyebrow m0">Lista de espera</p>${r.wait.map((id, i) => `<div class="meta">${i + 1}. ${esc(nameOf(id))}</div>`).join("")}` : ""}
       <p class="sub m0">Llegó suma 10 puntos; reservar y no llegar resta 5. 📹 Fuera: quien hace el workout en otro lado y te manda video; “Video ✓” cuenta igual que “Llegó” (no ocupa lugar en la clase). Los miembros ven que tienen hasta las 22:00 del día siguiente para mandarlo.</p></div>
-    <div class="card"><h2>Entrenamiento del ${R.fmtD(d)}</h2><form id="wodForm" class="col" data-d="${d}">
+    <div class="card"><h2>Entrenamiento del ${R.fmtD(d)}</h2><form id="wodForm" class="col" data-d="${d}" data-draft="wod-${d}">
       <label>Formato<input id="wT" value="${esc(w.title)}" maxlength="60" placeholder="ej. AMRAP 20 min"></label>
       <label>Tipo de resultado<select id="wTy">${Object.entries(WT).map(([k, v]) => `<option value="${k}" ${w.type === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
       <label>Time cap en minutos (solo “por tiempo”)<input id="wCp" type="number" inputmode="numeric" min="0" max="90" value="${w.cap || ""}"></label>
@@ -789,7 +804,7 @@
   A.eventos = () => {
     const all = D.events.slice(), t = T(), bd = bdUpcoming(D.allBd.map(b => ({ user_id: b.user_id, month: +b.bday.slice(5, 7), day: +b.bday.slice(8, 10), pub: b.public })), 366);
     return `<div><h1>Eventos</h1><p class="sub">Publica un evento y todos los miembros lo verán.</p></div>
-    <div class="card"><h2>Nuevo evento</h2><form id="evForm" class="col">
+    <div class="card"><h2>Nuevo evento</h2><form id="evForm" class="col" data-draft="ev">
       <label>Título<input id="evT" maxlength="60" required></label>
       <div class="grid2"><label>Fecha<input id="evD" type="date" required min="${t}"></label><label>Hora<input id="evH" type="time"></label></div>
       <label>Lugar (opcional)<input id="evP" maxlength="80"></label>
@@ -845,7 +860,9 @@
     const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value) return;
     refresh().then(render).catch(() => { });
   }, 45000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && SES && D && !booting && stage() === "app") refresh().then(render).catch(() => { }); });
+  const saveAllDrafts = () => document.querySelectorAll("form[data-draft]").forEach(saveDraft);
+  window.addEventListener("pagehide", saveAllDrafts);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) saveAllDrafts(); if (!document.hidden && SES && D && !booting && stage() === "app") refresh().then(render).catch(() => { }); });
 
   function render() {
     saveUI();
@@ -869,6 +886,7 @@
     try { v.innerHTML = f(); } catch (e) { console.error(e); v.innerHTML = `<div class="card"><p>Hubo un error al mostrar esta pantalla.</p><pre class="meta">${esc(e.message)}</pre></div>`; }
     const ch = $("#chat"); if (ch) { ch.scrollTop = ch.scrollHeight; markSeen(coach ? ui.chat : ME.id); }
     window.scrollTo(0, same ? y : 0);
+    try { restoreDrafts(); } catch (e) { console.warn(e); }
     try { payPopup(); } catch (e) { console.warn(e); }
   }
   function stage() {
@@ -930,6 +948,7 @@
       case "msgTo": ui.atab = "comunidad"; ui.acom = "mensajes"; ui.chat = id; return render();
       case "payOpen": ui.payOpen = ui.payOpen === id ? null : id; return render();
       case "copy": return copy(v);
+      case "draftDel": clearDraft(v); return render();
       case "vidSent": { const L = vidSent().filter(x => x.slice(0, 10) >= R.add(T(), -30)); L.push(d + "|" + id); try { localStorage.setItem(VS_KEY, JSON.stringify(L)); } catch (e) { } toast("Listo, video mandado"); return render(); }
       case "star": { const n = +v; $("#fE").value = n; t.parentElement.querySelectorAll("button").forEach((b, i) => { b.textContent = i < n ? "★" : "☆"; b.classList.toggle("on", i < n); }); return; }
       case "book": return act(async () => { const st = await api.book(d); toast(st === "wait" ? "Estás en lista de espera" : "Reservado: " + R.fmtD(d) + ", 5:30 am"); });
@@ -1032,9 +1051,9 @@
       case "wodForm": {
         const items = val("wI").split("\n").map(l => l.trim()).filter(Boolean).map(l => { const i = l.lastIndexOf(","); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l, ""]; });
         const vis = wodVisAt(f.dataset.d, val("wVis"));
-        return act(() => api.saveWod({ class_date: f.dataset.d, title: val("wT"), type: val("wTy"), cap: num("wCp"), note: val("wN"), items, visible_at: vis }), vis && new Date(vis) > new Date() ? "Guardado · visible desde las " + val("wVis").replace(/^0/, "") : "Entrenamiento publicado");
+        return act(async () => { await api.saveWod({ class_date: f.dataset.d, title: val("wT"), type: val("wTy"), cap: num("wCp"), note: val("wN"), items, visible_at: vis }); clearDraft("wod-" + f.dataset.d); }, vis && new Date(vis) > new Date() ? "Guardado · visible desde las " + val("wVis").replace(/^0/, "") : "Entrenamiento publicado");
       }
-      case "evForm": return act(() => api.saveEvent({ title: val("evT"), date: val("evD"), time: val("evH") || null, place: val("evP") || null, descr: val("evX") || null }), "Evento publicado");
+      case "evForm": return act(async () => { await api.saveEvent({ title: val("evT"), date: val("evD"), time: val("evH") || null, place: val("evP") || null, descr: val("evX") || null }); clearDraft("ev"); }, "Evento publicado");
       case "bodyForm": {
         const m = { date: val("bdD"), w: num("bdW"), f: num("bdF"), m: num("bdM"), c: num("bdC"), note: val("bdN") || null };
         if ([m.w, m.f, m.m, m.c].every(x => x == null)) return toast("Escribe al menos una medida");
