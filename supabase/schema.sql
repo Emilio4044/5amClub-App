@@ -511,3 +511,6 @@ alter table public.club_config add constraint club_config_pay_clabe_check check 
 alter table public.profiles add column if not exists nickname text;
 alter table public.profiles drop constraint if exists profiles_nickname_len;
 alter table public.profiles add constraint profiles_nickname_len check (nickname is null or char_length(nickname) <= 30);
+
+-- ---------- Paso 14: instrucción de resultado ----------
+alter table public.wods add column if not exists score_label text;

@@ -150,12 +150,17 @@
   const clubMonth = () => D.bookings.filter(b => b.checked_in === true && b.class_date >= R.monthStart()).length;
 
   // ---------- Resultados ----------
-  const WT = { amrap: "AMRAP · rondas + reps", time: "Por tiempo con time cap", emom: "EMOM o intervalos", reps: "Reps o puntos totales", none: "Sin resultado (pilates, estiramiento, movilidad)" };
+  // Lo que el coach decide que registran los miembros al final (WT = opción para el coach, RT = lo que ve el miembro)
+  const WT = { amrap: "Rondas + reps (AMRAP)", rounds: "Solo rondas", time: "Tiempo (por tiempo, con time cap)", reps: "Repeticiones totales", emom: "Intervalos completados (EMOM)", weight: "Peso máximo (kg)", none: "Nada (pilates, estiramiento, movilidad)" };
+  const RT = { amrap: "rondas completas + reps extra", rounds: "rondas completas", time: "tu tiempo (o lo que te faltó si llegaste al time cap)", reps: "repeticiones totales", emom: "intervalos completados", weight: "peso máximo en kg" };
+  const scoreHint = w => w && w.type !== "none" ? `<p class="scorehint m0">📝 Al final registras: <b>${esc(w.score_label || RT[w.type] || RT.amrap)}</b>${w.type === "time" && w.cap ? ` · time cap ${w.cap} min` : ""}</p>` : "";
   const scoreText = r => {
     const x = r.data || {}, t = r.type || "amrap";
     if (t === "time") return x.done ? Math.floor(x.time / 60) + ":" + String(x.time % 60).padStart(2, "0") : "Time cap · faltaron " + (x.missR || 0) + " rondas" + (x.missP ? " + " + x.missP + " reps" : "");
     if (t === "emom") return x.intervals + " intervalos" + (x.total ? " · " + x.total + " reps" : "");
     if (t === "reps") return x.total + " reps";
+    if (t === "rounds") return x.rounds + " rondas";
+    if (t === "weight") return String(x.kg).replace(".", ",") + " kg";
     return x.rounds + " rondas + " + x.reps;
   };
   const scoreCmp = (A, B) => {
@@ -163,15 +168,20 @@
     if (t === "time") { if (!!a.done !== !!b.done) return a.done ? -1 : 1; return a.done ? a.time - b.time : ((a.missR || 0) * 1000 + (a.missP || 0)) - ((b.missR || 0) * 1000 + (b.missP || 0)); }
     if (t === "emom") return (b.intervals - a.intervals) || ((b.total || 0) - (a.total || 0));
     if (t === "reps") return b.total - a.total;
-    return b.rounds - a.rounds || b.reps - a.reps;
+    if (t === "rounds") return b.rounds - a.rounds;
+    if (t === "weight") return (b.kg || 0) - (a.kg || 0);
+    return b.rounds - a.rounds || (b.reps || 0) - (a.reps || 0);
   };
-  const resFields = (t, cap) => {
+  const resFields = (t, cap, label) => (label ? `<div class="full scorehint">📝 ${esc(label)}</div>` : "") + resFields0(t, cap, label);
+  const resFields0 = (t, cap, label) => {
+    if (t === "rounds") return `<label class="full">${esc(label ? "Rondas" : "Rondas completas")}<input id="fR" type="number" inputmode="numeric" min="0" max="200" required></label>`;
+    if (t === "weight") return `<label class="full">Peso en kg<input id="fK" type="number" inputmode="decimal" min="0" max="500" step="0.5" required></label>`;
     if (t === "time") return `<div class="full meta">Time cap: ${cap ? cap + " min" : "sin definir"}</div>
       <label class="full">¿Terminaste antes del time cap?<select id="fDone"><option value="1">Sí, terminé</option><option value="0">No, me faltó</option></select></label>
       <div id="gDone" class="grid2 full"><label>Minutos<input id="fMin" type="number" inputmode="numeric" min="0" max="120" value="0"></label><label>Segundos<input id="fSec" type="number" inputmode="numeric" min="0" max="59" value="0"></label></div>
       <div id="gMiss" class="grid2 full" hidden><label>Rondas que faltaron<input id="fMR" type="number" inputmode="numeric" min="0" max="40" value="1"></label><label>Reps que faltaron<input id="fMP" type="number" inputmode="numeric" min="0" max="300" value="0"></label></div>`;
     if (t === "emom") return `<label>Intervalos completados<input id="fI" type="number" inputmode="numeric" min="0" max="60" value="0"></label><label>Reps totales (opcional)<input id="fT" type="number" inputmode="numeric" min="0" max="2000"></label>`;
-    if (t === "reps") return `<label class="full">Reps o puntos totales<input id="fT" type="number" inputmode="numeric" min="0" max="5000" required></label>`;
+    if (t === "reps") return `<label class="full">${esc(label ? "Total" : "Repeticiones totales")}<input id="fT" type="number" inputmode="numeric" min="0" max="5000" required></label>`;
     return `<label>Rondas completas<input id="fR" type="number" inputmode="numeric" min="0" max="40" value="5" required></label><label>Reps extra<input id="fP" type="number" inputmode="numeric" min="0" max="200" value="0"></label>`;
   };
   // Calentamiento y workout siempre por separado
@@ -449,10 +459,10 @@
       ${(r.remote || []).includes(ME.id) ? `<p class="sub m0">Haz el workout donde estés y mándale tu video a ${esc(C.COACH)} por WhatsApp. Cuando lo vea, cuenta como si hubieras venido: mismos puntos y tu racha sigue. No ocupas lugar en la clase.</p><p class="deadline m0">⏰ Tienes hasta el <b>${vidDeadlineTxt(tm)}</b> para mandar tu video.</p>` : ""}
       ${bookBtn(tm)}</div>
     <div class="card"><div class="row between"><div><p class="eyebrow">${wd === t ? "Entrenamiento de hoy" : "Entrenamiento · " + R.fmtD(wd)}</p><h2>${esc(w && w.title || "Pronto se publica el entrenamiento")}</h2></div></div>${coachOf(wd) && wd !== tm ? coachLine(wd) : ""}
-      ${w ? `<p class="meta m0">${WT[w.type] || ""}${w.type === "time" && w.cap ? " · time cap " + w.cap + " min" : ""}</p>${wodBody(w)}` : ""}</div>
+      ${w ? `${wodBody(w)}${scoreHint(w)}` : ""}</div>
     ${showRes ? `<div class="card"><h2>${mine ? "Tu resultado de hoy" : "Registra lo que hiciste"}</h2>
       ${mine ? `<span class="big">${esc(scoreText(mine))}</span><p class="sub">Tu calificación: ${stars(mine.stars)} · +5 puntos</p><button class="btn ghost" data-act="resDel" data-d="${t}">Corregir resultado</button>`
-      : `<form id="resForm" class="grid2" data-type="${esc(wt.type)}">${resFields(wt.type, wt.cap)}
+      : `<form id="resForm" class="grid2" data-type="${esc(wt.type)}">${resFields(wt.type, wt.cap, wt.score_label)}
         <div class="full"><div class="meta">¿Qué tal estuvo el workout? (1–5 estrellas)</div><input type="hidden" id="fE" value="0"><div class="starpick">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-act="star" data-v="${n}" aria-label="${n} estrellas">☆</button>`).join("")}</div></div>
         <label class="full">Compartir<select id="fShare"><option value="1">Con el club</option><option value="0">Solo para mí</option></select></label>
         <button class="btn full" type="submit">Guardar resultado · +5 pts</button></form>`}</div>
@@ -718,7 +728,9 @@
       <p class="sub m0">Llegó suma 10 puntos; reservar y no llegar resta 5. 📹 Fuera: quien hace el workout en otro lado y te manda video; “Video ✓” cuenta igual que “Llegó” (no ocupa lugar en la clase). Los miembros ven que tienen hasta las 22:00 del día siguiente para mandarlo.</p></div>
     <div class="card"><h2>Entrenamiento del ${R.fmtD(d)}</h2><form id="wodForm" class="col" data-d="${d}" data-draft="wod-${d}">
       <label>Formato<input id="wT" value="${esc(w.title)}" maxlength="60" placeholder="ej. AMRAP 20 min"></label>
-      <label>Tipo de resultado<select id="wTy">${Object.entries(WT).map(([k, v]) => `<option value="${k}" ${w.type === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label>¿Qué registran los miembros al final?<select id="wTy">${Object.entries(WT).map(([k, v]) => `<option value="${k}" ${w.type === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label>Instrucción para los miembros (opcional)<input id="wSL" value="${esc(w.score_label || "")}" maxlength="80" placeholder="ej. Total de burpees · Rondas completadas en 20 min"></label>
+      <p class="sub m0">Los miembros no eligen nada: ven exactamente lo que tienen que anotar y solo escriben el número.</p>
       <label>Time cap en minutos (solo “por tiempo”)<input id="wCp" type="number" inputmode="numeric" min="0" max="90" value="${w.cap || ""}"></label>
       <label>Calentamiento (los miembros lo ven aparte del workout)<textarea id="wN" rows="2" maxlength="300" placeholder="ej. 3 rondas: 10 abdominales, 20 jumping jacks">${esc(w.note)}</textarea></label>
       <label>Ejercicios (uno por línea: ejercicio, reps)<textarea id="wI" rows="5" placeholder="Sentadillas, 15&#10;Lagartijas, 10">${esc((w.items || []).map(i => i.filter(Boolean).join(", ")).join("\n"))}</textarea></label>
@@ -1059,6 +1071,8 @@
         if (type === "time") { const done = val("fDone") === "1"; data = done ? { done: true, time: (num("fMin") || 0) * 60 + (num("fSec") || 0) } : { done: false, missR: num("fMR") || 0, missP: num("fMP") || 0 }; }
         else if (type === "emom") data = { intervals: num("fI") || 0, total: num("fT") || 0 };
         else if (type === "reps") data = { total: num("fT") || 0 };
+        else if (type === "rounds") data = { rounds: num("fR") || 0 };
+        else if (type === "weight") data = { kg: num("fK") || 0 };
         else data = { rounds: num("fR") || 0, reps: num("fP") || 0 };
         return act(() => api.saveResult({ class_date: T(), type, data, stars: +val("fE") || 0, shared: val("fShare") === "1" }), "Resultado guardado · +5 pts");
       }
@@ -1070,7 +1084,7 @@
       case "wodForm": {
         const items = val("wI").split("\n").map(l => l.trim()).filter(Boolean).map(l => { const i = l.lastIndexOf(","); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l, ""]; });
         const vis = wodVisAt(f.dataset.d, val("wVis"));
-        return act(async () => { await api.saveWod({ class_date: f.dataset.d, title: val("wT"), type: val("wTy"), cap: num("wCp"), note: val("wN"), items, visible_at: vis }); clearDraft("wod-" + f.dataset.d); }, vis && new Date(vis) > new Date() ? "Guardado · visible desde las " + val("wVis").replace(/^0/, "") : "Entrenamiento publicado");
+        return act(async () => { await api.saveWod({ class_date: f.dataset.d, title: val("wT"), type: val("wTy"), cap: num("wCp"), note: val("wN"), items, visible_at: vis, score_label: val("wSL").trim() || null }); clearDraft("wod-" + f.dataset.d); }, vis && new Date(vis) > new Date() ? "Guardado · visible desde las " + val("wVis").replace(/^0/, "") : "Entrenamiento publicado");
       }
       case "evForm": return act(async () => { await api.saveEvent({ title: val("evT"), date: val("evD"), time: val("evH") || null, place: val("evP") || null, descr: val("evX") || null }); clearDraft("ev"); }, "Evento publicado");
       case "bodyForm": {

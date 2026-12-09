@@ -56,7 +56,11 @@ window.makeSupabaseApi = function (C) {
     async cancel(d) { ok(await sb.rpc("cancel_booking", { d })); },
     async checkin(d, userId, val) { ok(await sb.from("bookings").update({ checked_in: val }).eq("class_date", d).eq("user_id", userId)); },
     async wods(from, to) { return ok(await sb.from("wods").select("*").gte("class_date", from).lte("class_date", to)); },
-    async saveWod(w) { ok(await sb.from("wods").upsert({ ...w, updated_at: new Date().toISOString() })); },
+    async saveWod(w) {
+      const r = await sb.from("wods").upsert({ ...w, updated_at: new Date().toISOString() });
+      if (r.error && "score_label" in w && /score_label/.test(r.error.message || "")) { const { score_label, ...rest } = w; return ok(await sb.from("wods").upsert({ ...rest, updated_at: new Date().toISOString() })); }
+      ok(r);
+    },
     async results(from, to) { return ok(await sb.from("results").select("*").gte("class_date", from).lte("class_date", to).limit(5000)); },
     async saveResult(r) { ok(await sb.from("results").upsert({ ...r, user_id: uid }, { onConflict: "class_date,user_id" })); },
     async myResults(from, to) { return ok(await sb.from("results").select("*").eq("user_id", uid).gte("class_date", from).lte("class_date", to)); },
