@@ -1139,7 +1139,7 @@
 
   // App instalable / sin conexión
   if ("serviceWorker" in navigator && location.protocol === "https:" && !location.hostname.endsWith("claude.ai") && !location.hostname.includes("claudeusercontent")) {
-    navigator.serviceWorker.register("sw.js").catch(() => { });
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => { });
   }
 
   boot();
