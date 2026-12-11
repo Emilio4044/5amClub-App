@@ -734,7 +734,7 @@
     <div class="card"><h2>Entrenamiento del ${R.fmtD(d)}</h2><form id="wodForm" class="col" data-d="${d}" data-draft="wod-${d}">
       <label>Formato<input id="wT" value="${esc(w.title)}" maxlength="60" placeholder="ej. AMRAP 20 min"></label>
       <label>¿Qué registran los miembros al final?<select id="wTy">${Object.entries(WT).map(([k, v]) => `<option value="${k}" ${w.type === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
-      <label>Instrucción para los miembros (opcional)<textarea id="wSL" class="autogrow" rows="2" maxlength="80" placeholder="ej. Total de burpees · Rondas completadas en 20 min">${esc(w.score_label || "")}</textarea></label>
+      <label>Instrucción para los miembros (opcional)<textarea id="wSL" class="autogrow" rows="2" maxlength="300" placeholder="ej. Total de burpees · Rondas completadas en 20 min">${esc(w.score_label || "")}</textarea></label>
       <p class="sub m0">Los miembros no eligen nada: ven exactamente lo que tienen que anotar y solo escriben el número.</p>
       <label>Time cap en minutos (solo “por tiempo”)<input id="wCp" type="number" inputmode="numeric" min="0" max="90" value="${w.cap || ""}"></label>
       <label>Calentamiento (los miembros lo ven aparte del workout)<textarea id="wN" rows="2" maxlength="300" placeholder="ej. 3 rondas: 10 abdominales, 20 jumping jacks">${esc(w.note)}</textarea></label>
