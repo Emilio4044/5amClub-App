@@ -45,7 +45,9 @@
     return { k: "bad", l: "Bloqueado" };
   };
   R.canBookDay = (pu, d) => !!pu && d <= R.graceEnd(pu);
-  R.classesLeft = pu => { if (!pu) return 0; let n = 0, x = R.today(); while (x <= pu) { if (R.isPack(x)) n++; x = R.add(x, 1); } return n; };
+  // Clases que faltan del paquete: la clase de hoy ya no cuenta cuando terminó (6:30 am)
+  R.classesLeft = pu => { if (!pu) return 0; const now = new Date(), done = now.getHours() * 60 + now.getMinutes() >= 6 * 60 + 30;
+    let n = 0, x = done ? R.add(R.today(), 1) : R.today(); while (x <= pu) { if (R.isPack(x)) n++; x = R.add(x, 1); } return n; };
   R.nextPayDay = pu => pu ? R.packDaysFrom(R.add(pu, 1), 1)[0] : R.today();
   // Nuevo "pagado hasta": si sigue en cortesía, las clases de cortesía cuentan dentro del nuevo paquete
   R.newPaidUntil = pu => {
