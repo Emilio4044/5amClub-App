@@ -734,7 +734,7 @@
     <div class="card"><h2>Entrenamiento del ${R.fmtD(d)}</h2><form id="wodForm" class="col" data-d="${d}" data-draft="wod-${d}">
       <label>Formato<input id="wT" value="${esc(w.title)}" maxlength="60" placeholder="ej. AMRAP 20 min"></label>
       <label>¿Qué registran los miembros al final?<select id="wTy">${Object.entries(WT).map(([k, v]) => `<option value="${k}" ${w.type === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
-      <label>Instrucción para los miembros (opcional)<input id="wSL" value="${esc(w.score_label || "")}" maxlength="80" placeholder="ej. Total de burpees · Rondas completadas en 20 min"></label>
+      <label>Instrucción para los miembros (opcional)<textarea id="wSL" class="autogrow" rows="2" maxlength="80" placeholder="ej. Total de burpees · Rondas completadas en 20 min">${esc(w.score_label || "")}</textarea></label>
       <p class="sub m0">Los miembros no eligen nada: ven exactamente lo que tienen que anotar y solo escriben el número.</p>
       <label>Time cap en minutos (solo “por tiempo”)<input id="wCp" type="number" inputmode="numeric" min="0" max="90" value="${w.cap || ""}"></label>
       <label>Calentamiento (los miembros lo ven aparte del workout)<textarea id="wN" rows="2" maxlength="300" placeholder="ej. 3 rondas: 10 abdominales, 20 jumping jacks">${esc(w.note)}</textarea></label>
@@ -894,6 +894,11 @@
     refresh().then(render).catch(() => { });
   }, 45000);
   const saveAllDrafts = () => document.querySelectorAll("form[data-draft]").forEach(saveDraft);
+  // Campos de texto que crecen solos: siempre se ve el texto completo
+  const grow = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + 4 + "px"; };
+  document.addEventListener("input", e => { if (e.target.matches && e.target.matches("textarea.autogrow")) grow(e.target); });
+  // En la instrucción no hace falta salto de línea: Enter no agrega renglones
+  document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "wSL") e.preventDefault(); });
   window.addEventListener("pagehide", saveAllDrafts);
   document.addEventListener("visibilitychange", () => { if (document.hidden) saveAllDrafts(); if (!document.hidden && SES && D && !booting && stage() === "app") refresh().then(render).catch(() => { }); });
 
@@ -920,6 +925,7 @@
     const ch = $("#chat"); if (ch) { ch.scrollTop = ch.scrollHeight; markSeen(coach ? ui.chat : ME.id); }
     window.scrollTo(0, same ? y : 0);
     try { restoreDrafts(); } catch (e) { console.warn(e); }
+    document.querySelectorAll("textarea.autogrow").forEach(grow);
     if (s === "app" && !coach && ui.tab === "comunidad" && ui.com === "feed" && newPosts().length) { markFeedSeen(); setTimeout(updateBadges, 0); }
     try { payPopup(); } catch (e) { console.warn(e); }
   }
@@ -1090,7 +1096,7 @@
       case "wodForm": {
         const items = val("wI").split("\n").map(l => l.trim()).filter(Boolean).map(l => { const i = l.lastIndexOf(","); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l, ""]; });
         const vis = wodVisAt(f.dataset.d, val("wVis"));
-        return act(async () => { await api.saveWod({ class_date: f.dataset.d, title: val("wT"), type: val("wTy"), cap: num("wCp"), note: val("wN"), items, visible_at: vis, score_label: val("wSL").trim() || null }); clearDraft("wod-" + f.dataset.d); }, vis && new Date(vis) > new Date() ? "Guardado · visible desde las " + val("wVis").replace(/^0/, "") : "Entrenamiento publicado");
+        return act(async () => { await api.saveWod({ class_date: f.dataset.d, title: val("wT"), type: val("wTy"), cap: num("wCp"), note: val("wN"), items, visible_at: vis, score_label: val("wSL").replace(/\s*\n+\s*/g, " ").trim() || null }); clearDraft("wod-" + f.dataset.d); }, vis && new Date(vis) > new Date() ? "Guardado · visible desde las " + val("wVis").replace(/^0/, "") : "Entrenamiento publicado");
       }
       case "evForm": return act(async () => { await api.saveEvent({ title: val("evT"), date: val("evD"), time: val("evH") || null, place: val("evP") || null, descr: val("evX") || null }); clearDraft("ev"); }, "Evento publicado");
       case "bodyForm": {
