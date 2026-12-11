@@ -514,3 +514,10 @@ alter table public.profiles add constraint profiles_nickname_len check (nickname
 
 -- ---------- Paso 14: instrucción de resultado ----------
 alter table public.wods add column if not exists score_label text;
+
+-- ---------- Paso 15: días especiales ----------
+create or replace function public.is_pack_class(d date) returns boolean
+language sql immutable as $$
+  select (extract(isodow from d) in (1,3,5) and d not in (date '2026-12-25'))
+      or d in (date '2026-12-22')
+$$;

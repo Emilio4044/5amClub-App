@@ -17,7 +17,10 @@
   R.monthStart = (s = R.today()) => s.slice(0, 8) + "01";
   R.weekStart = s => { const d = R.parse(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return R.iso(d); };
 
-  R.isPack = s => [1, 3, 5].includes(R.parse(s).getDay());
+  // Días especiales (cambiar también en Supabase: función is_pack_class, ver 15_dias_especiales.sql)
+  R.EXTRA = ["2026-12-22"];   // clase extra (martes 22 dic, en lugar del viernes 25)
+  R.OFF = ["2026-12-25"];     // sin clase (Navidad)
+  R.isPack = s => !R.OFF.includes(s) && (R.EXTRA.includes(s) || [1, 3, 5].includes(R.parse(s).getDay()));
   R.isYoga = s => { const d = R.parse(s); return d.getDay() === 6 && d.getDate() <= 7; };
   R.isClass = s => R.isPack(s) || R.isYoga(s);
   R.clsName = s => R.isYoga(s) ? "Pilates y estiramiento" : R.parse(s).getDay() === 5 ? "Partner-Workout" : "Entrenamiento";
