@@ -127,7 +127,7 @@ window.makeDemoApi = function () {
         if (!m || !R.canBookDay(m.paid_until, d)) throw new Error("Necesitas pagar tu paquete con Emilio para reservar esta clase");
       }
       const ex = B.find(b => b.class_date === d && b.user_id === me); if (ex) return ex.status;
-      const n = B.filter(b => b.class_date === d && b.status === "booked").length;
+      const n = B.filter(b => b.class_date === d && b.status === "booked").length + (D().guests || []).filter(g => g.class_date === d).length;
       const st = n < R.CUPO ? "booked" : "wait";
       B.push({ class_date: d, user_id: me, status: st, checked_in: null, created_at: new Date().toISOString() }); save();
       return st;
@@ -159,6 +159,11 @@ window.makeDemoApi = function () {
     async checkin(d, userId, val) { const b = D().bookings.find(x => x.class_date === d && x.user_id === userId); if (b) b.checked_in = val; save(); },
     async wods(from, to) { const me = D().profiles.find(p => p.id === D().me), now = new Date().toISOString(); return clone(D().wods.filter(w => w.class_date >= from && w.class_date <= to && (me && me.role === "coach" || !w.visible_at || new Date(w.visible_at).toISOString() <= now))); },
     async saveWod(w) { const L = D().wods, i = L.findIndex(x => x.class_date === w.class_date); if (i >= 0) L[i] = w; else L.push(w); save(); },
+    async kudos(from, to) { return clone((D().kudos || []).filter(k => k.class_date >= from && k.class_date <= to)); },
+    async setKudo(d, owner, on) { const L = (D().kudos = (D().kudos || []).filter(k => !(k.class_date === d && k.owner === owner && k.user_id === meId()))); if (on) L.push({ class_date: d, owner, user_id: meId(), created_at: new Date().toISOString() }); save(); },
+    async guests(from, to) { return clone((D().guests || []).filter(g => g.class_date >= from && g.class_date <= to)); },
+    async addGuest(d, name, invitedBy) { (D().guests = D().guests || []).push({ id: nid(), class_date: d, name, invited_by: invitedBy || null, created_at: new Date().toISOString() }); save(); },
+    async deleteGuest(id) { D().guests = (D().guests || []).filter(g => g.id !== id); save(); },
     async results(from, to) { return clone(D().results.filter(r => r.class_date >= from && r.class_date <= to)); },
     async saveResult(r) { const L = D().results, i = L.findIndex(x => x.class_date === r.class_date && x.user_id === meId()); const row = { id: nid(), ...r, user_id: meId(), created_at: new Date().toISOString() }; if (i >= 0) L[i] = row; else L.push(row); save(); },
     async myResults(from, to) { return clone(D().results.filter(r => r.user_id === meId() && r.class_date >= from && r.class_date <= to)); },

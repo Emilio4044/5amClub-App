@@ -253,3 +253,15 @@ ul.ticks li.no::before{content:"✕ ";color:var(--bad)}
 .mytag{font-size:12px;vertical-align:middle;margin-left:4px}
 .extrabox{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;background:var(--warn-soft);border:1px solid var(--warn);font-size:.92em}
 .extrabox .btn{align-self:flex-start}
+/* Aplausos, invitados, te extrañamos, benchmark */
+.kudo{border:2px solid var(--line);background:transparent;color:inherit;border-radius:999px;padding:3px 10px;font:inherit;font-size:14px;min-width:46px;cursor:pointer;margin-left:6px}
+.kudo[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:700}
+.kudo.mine{display:inline-block;cursor:default}
+.chip.guest{border-style:dashed}
+.card.miss{border:2px solid var(--accent);background:var(--accent-soft)}
+.bench{background:var(--warn-soft);border-radius:10px;padding:8px 10px}
+details.guestadd>summary{cursor:pointer;font-weight:700;padding:6px 0}
+details.guestadd form{margin-top:8px}
+ul.plain li.wrap>.grow{min-width:0;flex:1 1 140px}
+ul.plain li.wrap>.row{flex:1 1 100%;justify-content:flex-end}
+ul.plain li .grow .name{overflow-wrap:anywhere}

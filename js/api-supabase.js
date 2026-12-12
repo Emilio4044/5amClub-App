@@ -64,10 +64,24 @@ window.makeSupabaseApi = function (C) {
     async checkin(d, userId, val) { ok(await sb.from("bookings").update({ checked_in: val }).eq("class_date", d).eq("user_id", userId)); },
     async wods(from, to) { return ok(await sb.from("wods").select("*").gte("class_date", from).lte("class_date", to)); },
     async saveWod(w) {
-      const r = await sb.from("wods").upsert({ ...w, updated_at: new Date().toISOString() });
-      if (r.error && "score_label" in w && /score_label/.test(r.error.message || "")) { const { score_label, ...rest } = w; return ok(await sb.from("wods").upsert({ ...rest, updated_at: new Date().toISOString() })); }
-      ok(r);
+      let row = { ...w, updated_at: new Date().toISOString() };
+      for (let i = 0; i < 3; i++) {
+        const r = await sb.from("wods").upsert(row);
+        if (!r.error) return;
+        const col = ["benchmark", "score_label"].find(c => c in row && new RegExp(c).test(r.error.message || ""));
+        if (!col) ok(r);
+        if (col === "benchmark" && row.benchmark) throw new Error("Para marcar benchmarks falta ejecutar 17_aplausos_invitados_benchmark.sql en Supabase");
+        delete row[col];
+      }
     },
+    async kudos(from, to) { return ok(await sb.from("result_kudos").select("class_date,owner,user_id,created_at").gte("class_date", from).lte("class_date", to).limit(5000)); },
+    async setKudo(d, owner, on) {
+      if (on) ok(await sb.from("result_kudos").insert({ class_date: d, owner, user_id: uid }));
+      else ok(await sb.from("result_kudos").delete().eq("class_date", d).eq("owner", owner).eq("user_id", uid));
+    },
+    async guests(from, to) { return ok(await sb.from("guests").select("*").gte("class_date", from).lte("class_date", to).order("created_at")); },
+    async addGuest(d, name, invitedBy) { ok(await sb.from("guests").insert({ class_date: d, name, invited_by: invitedBy || null })); },
+    async deleteGuest(id) { ok(await sb.from("guests").delete().eq("id", id)); },
     async results(from, to) { return ok(await sb.from("results").select("*").gte("class_date", from).lte("class_date", to).limit(5000)); },
     async saveResult(r) { ok(await sb.from("results").upsert({ ...r, user_id: uid }, { onConflict: "class_date,user_id" })); },
     async myResults(from, to) { return ok(await sb.from("results").select("*").eq("user_id", uid).gte("class_date", from).lte("class_date", to)); },
