@@ -571,7 +571,7 @@
       <div class="grow"><h2>${esc(e.title)}</h2><p class="meta m0">${R.fmt(e.date)}${e.time ? " · " + esc(e.time) + " h" : ""}${e.place ? " · " + esc(e.place) : ""}</p></div></div>
       ${e.descr ? `<p class="pre m0">${esc(e.descr)}</p>` : ""}
       <span class="meta">${plural(n, past ? "persona participó" : "persona participa", past ? "personas participaron" : "personas participan")}${n ? ": " + e.going.map(first).map(esc).join(", ") : ""}</span>
-      ${past ? "" : isBasic() && !going ? extraBox("🎟️ Este evento", "participar en el evento “" + e.title + "” (" + R.fmtD(e.date) + ")") : `<button class="btn ${going ? "ghost" : ""}" data-act="evGo" data-id="${e.id}" data-on="${going ? 0 : 1}">${going ? "✓ Participas · Cancelar" : "Participar"}</button>`}</div>`;
+      ${past ? "" : `<button class="btn ${going ? "ghost" : ""}" data-act="evGo" data-id="${e.id}" data-on="${going ? 0 : 1}">${going ? "✓ Participas · Cancelar" : "Participar"}</button>`}</div>`;
   };
   function bdUpcoming(list, maxDays) {
     const t = R.parse(T());
@@ -743,7 +743,7 @@
       <div class="plan top"><div class="row between"><h3 class="m0">🌟 Todo incluido ${tag("all")}</h3><span class="price">${mx(P.all)}<small> /mes</small></span></div>
         <ul class="ticks"><li>${R.PACK} clases al mes (lun, mié, vie)</li><li>1 vez al mes pilates o yoga incluido</li><li>Workout en video cuando no puedes venir (“Lo hago fuera”)</li></ul></div>
       <div class="plan"><div class="row between"><h3 class="m0">💪 Básico ${tag("basic")}</h3><span class="price">${mx(P.basic)}<small> /mes</small></span></div>
-        <ul class="ticks"><li>8 clases al mes (2 por semana)</li><li class="no">Sin pilates, eventos ni video</li></ul></div>
+        <ul class="ticks"><li>8 clases al mes (2 por semana)</li><li class="no">Sin pilates ni video</li></ul></div>
       <div class="extras"><div class="row between"><span>🧘 Clase de pilates</span><b>${mx(P.pilates)}</b></div><div class="row between"><span>🎟️ Clase suelta</span><b>${mx(P.single)}</b></div>
         <p class="sub m0">Para quien no tiene Todo incluido.</p></div></div></div>`; };
   M.pagos = () => {
