@@ -427,16 +427,21 @@
     <ul class="plain">${L.map(b => `<li class="wrap rem">${av(b.user_id)}<div class="grow"><div class="name">${esc(nameOf(b.user_id))}</div><div class="meta">${R.fmtD(b.class_date)}${wodOf(b.class_date) ? "" : " · aún no guardas el entrenamiento"}</div></div>
       <div class="row"><a class="btn sm" href="${esc(waExplain(b))}" target="_blank" rel="noopener">WhatsApp</a><button class="btn ghost sm" data-act="vidSent" data-id="${b.user_id}" data-d="${b.class_date}">Ya lo mandé ✓</button></div></li>`).join("")}</ul></div>`; };
   const waVideo = d => `https://wa.me/${C.PHONE_WA}?text=${encodeURIComponent(`Hola ${C.COACH}, hice el workout del ${R.fmtD(d)} fuera de clase. Aquí va mi video 💪`)}`;
+  const isBasic = () => !isCoach() && planOf(ME.id) === "basic";
+  const waExtra = what => `https://wa.me/${C.PHONE_WA}?text=${encodeURIComponent(`Hola ${C.COACH}, tengo el plan Básico y me gustaría ${what}. Te pago los ${mx(PLANS().pilates)} 🙌 ${ME.name || ""}`.trim())}`;
+  const extraBox = (title, what, sm) => `<div class="extrabox"><p class="m0"><b>${title}</b> no está incluido en tu plan Básico. Si quieres participar, son <b>${mx(PLANS().pilates)}</b> y se lo pides a ${esc(C.COACH)}.</p><a class="btn ghost${sm || ""}" href="${esc(waExtra(what))}" target="_blank" rel="noopener">Pedir a ${esc(C.COACH)} por WhatsApp</a></div>`;
   function bookBtn(d, small) {
     const r = bk(d), inL = r.list.includes(ME.id), inW = r.wait.includes(ME.id), inR = (r.remote || []).includes(ME.id), full = r.list.length >= R.CUPO, ok = R.canChange(d);
     const m = ms(ME.id), payOk = isCoach() || (m && R.canBookDay(m.paid_until, d)), sm = small ? " sm" : "", remOk = remoteOn() && d >= T() && payOk && (isCoach() || planOf(ME.id) !== "basic");
-    const fuera = remOk ? `<button class="btn ghost${sm}" data-act="bookRemote" data-d="${d}">📹 Lo hago fuera</button>` : "";
+    const vidReq = !inR && isBasic() && remoteOn() && d >= T() && payOk && !R.isYoga(d);
+    const fuera = remOk ? `<button class="btn ghost${sm}" data-act="bookRemote" data-d="${d}">📹 Lo hago fuera</button>` : vidReq ? `<a class="btn ghost${sm}" href="${esc(waExtra("hacer el workout del " + R.fmtD(d) + " fuera con video"))}" target="_blank" rel="noopener" title="No incluido en tu plan Básico">📹 Video +${mx(PLANS().pilates)}</a>` : "";
     const two = (a, b) => b ? `<div class="bkwrap">${a}${b}</div>` : a;
     if (inR) { const row = D.bookings.find(b => b.class_date === d && b.user_id === ME.id) || {};
       return row.checked_in === true ? `<span class="pill ok">📹 Workout registrado</span>` : two(`<a class="btn${sm}" href="${waVideo(d)}" target="_blank" rel="noopener">📹 Mandar video a ${esc(C.COACH)}</a>`, `<button class="btn ghost${sm}" data-act="cancel" data-d="${d}">Cancelar</button>`); }
     if (inL) return two(`<button class="btn ghost${sm}" data-act="cancel" data-d="${d}" ${ok ? "" : "disabled"}>${ok ? "Cancelar reserva" : "Ya no se puede cancelar"}</button>`, remOk ? fuera : "");
     if (inW) return two(`<button class="btn ghost${sm}" data-act="cancel" data-d="${d}">Salir de espera (#${r.wait.indexOf(ME.id) + 1})</button>`, fuera);
     if (!payOk) return `<button class="btn ghost${sm}" disabled>Requiere pago</button>`;
+    if (isBasic() && R.isYoga(d)) return extraBox("🧘 " + R.clsName(d), "ir a " + R.clsName(d).toLowerCase() + " el " + R.fmtD(d), sm);
     if (!isCoach() && basicFull(ME.id, d)) return `<button class="btn ghost${sm}" disabled>Ya usaste tus ${BASIC_N} clases</button>`;
     if (!ok) return fuera || `<button class="btn ghost${sm}" disabled>Reservas cerradas</button>`;
     if (full) return two(`<button class="btn ghost${sm}" data-act="book" data-d="${d}">Lista de espera</button>`, fuera);
@@ -516,7 +521,7 @@
       <div class="grow"><h2>${esc(e.title)}</h2><p class="meta m0">${R.fmt(e.date)}${e.time ? " · " + esc(e.time) + " h" : ""}${e.place ? " · " + esc(e.place) : ""}</p></div></div>
       ${e.descr ? `<p class="pre m0">${esc(e.descr)}</p>` : ""}
       <span class="meta">${plural(n, past ? "persona participó" : "persona participa", past ? "personas participaron" : "personas participan")}${n ? ": " + e.going.map(first).map(esc).join(", ") : ""}</span>
-      ${past ? "" : `<button class="btn ${going ? "ghost" : ""}" data-act="evGo" data-id="${e.id}" data-on="${going ? 0 : 1}">${going ? "✓ Participas · Cancelar" : "Participar"}</button>`}</div>`;
+      ${past ? "" : isBasic() && !going ? extraBox("🎟️ Este evento", "participar en el evento “" + e.title + "” (" + R.fmtD(e.date) + ")") : `<button class="btn ${going ? "ghost" : ""}" data-act="evGo" data-id="${e.id}" data-on="${going ? 0 : 1}">${going ? "✓ Participas · Cancelar" : "Participar"}</button>`}</div>`;
   };
   function bdUpcoming(list, maxDays) {
     const t = R.parse(T());

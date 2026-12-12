@@ -547,6 +547,9 @@ begin
     if pu is null or d > public.grace_end(pu) then
       raise exception 'Necesitas pagar tu paquete con Emilio para reservar esta clase';
     end if;
+    if pl = 'basic' and not public.is_pack_class(d) then
+      raise exception 'Pilates no está incluido en el plan Básico: pídeselo a Emilio ($150)';
+    end if;
     if pl = 'basic' and public.is_pack_class(d) and d <= pu then
       select count(*) into n from public.bookings
        where user_id = uid and status = 'booked' and class_date between pu - 27 and pu
