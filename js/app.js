@@ -741,7 +741,7 @@
   const plansHTML = mine => { const P = PLANS(), tag = k => mine === k ? '<span class="pill ok mytag">Tu plan</span>' : "";
     return `<div class="card"><h2>Planes y precios</h2><div class="plans">
       <div class="plan top"><div class="row between"><h3 class="m0">🌟 Todo incluido ${tag("all")}</h3><span class="price">${mx(P.all)}<small> /mes</small></span></div>
-        <ul class="ticks"><li>${R.PACK} clases al mes (lun, mié, vie)</li><li>Pilates y yoga incluidos</li><li>Eventos especiales incluidos</li><li>Workout en video cuando no puedes venir (“Lo hago fuera”)</li></ul></div>
+        <ul class="ticks"><li>${R.PACK} clases al mes (lun, mié, vie)</li><li>1 vez al mes pilates o yoga incluido</li><li>Eventos especiales incluidos</li><li>Workout en video cuando no puedes venir (“Lo hago fuera”)</li></ul></div>
       <div class="plan"><div class="row between"><h3 class="m0">💪 Básico ${tag("basic")}</h3><span class="price">${mx(P.basic)}<small> /mes</small></span></div>
         <ul class="ticks"><li>8 clases al mes (2 por semana)</li><li class="no">Sin pilates, eventos ni video</li></ul></div>
       <div class="extras"><div class="row between"><span>🧘 Clase de pilates</span><b>${mx(P.pilates)}</b></div><div class="row between"><span>🎟️ Clase suelta</span><b>${mx(P.single)}</b></div>
