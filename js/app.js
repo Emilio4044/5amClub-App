@@ -1269,6 +1269,21 @@
   api.onAuthChange((ev) => { if (ev === "SIGNED_OUT") { SES = null; ME = null; D = null; render(); } });
 
   // App instalable / sin conexión
+  // Actualización automática: si hay una versión nueva publicada, se recarga sola (una vez)
+  const APP_V = "61";
+  async function checkVersion() {
+    if (location.protocol !== "https:") return;
+    try {
+      const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return;
+      const v = String((await r.json()).v || ""); if (!v || v === APP_V) return;
+      if (sessionStorage.getItem("5am-upd") === v) return; sessionStorage.setItem("5am-upd", v);
+      if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
+      if (navigator.serviceWorker) { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(x => x.update().catch(() => { }))); }
+      const q = new URLSearchParams(location.search); q.set("u", v); location.replace(location.pathname + "?" + q + location.hash);
+    } catch (e) { }
+  }
+  checkVersion();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkVersion(); });
   if ("serviceWorker" in navigator && location.protocol === "https:" && !location.hostname.endsWith("claude.ai") && !location.hostname.includes("claudeusercontent")) {
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => { });
   }

@@ -1,7 +1,7 @@
 // Service worker: la app abre rápido y sin conexión muestra la última versión.
 // Los datos (Supabase) nunca se guardan en caché.
-const CACHE = "5amclub-v60";
-const SHELL = ["./", "index.html", "css/app.css", "js/config.js", "js/rules.js", "js/api-supabase.js", "js/api-demo.js", "js/frases.js", "js/app.js",
+const CACHE = "5amclub-v61";
+const SHELL = ["./", "index.html",
   "manifest.webmanifest", "icons/logo-96.png", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
