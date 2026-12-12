@@ -954,7 +954,7 @@
   function inviteView() {
     const days = R.classDays(T(), R.add(T(), 21)).filter(R.isPack).filter(R.canChange).slice(0, 6);
     return `${brandHead("¡" + INV + " te invita a una clase gratis! 🌅")}
-      <div class="card"><h2>Entrenamiento funcional al amanecer</h2><ul class="ticks"><li>Lunes, miércoles y viernes · ${esc(R.HOURS)} am</li><li>${esc(C.PLACE)}</li><li>Para todos los niveles: ${esc(C.COACH)} adapta cada ejercicio</li><li>Grupos de máximo ${R.CUPO} personas</li></ul>
+      <div class="card"><h2>Entrenamiento funcional al amanecer</h2><ul class="ticks"><li>Lunes, miércoles y viernes · ${esc(R.HOURS)} am</li><li>Para todos los niveles: ${esc(C.COACH)} adapta cada ejercicio</li><li>Grupos de máximo ${R.CUPO} personas</li></ul>
         <p class="sub m0">Trae agua, toalla y ropa cómoda. Si tienes tapete, tráelo.</p></div>
       <div class="card"><h2>Pide tu clase gratis</h2><form id="invForm" class="col">
         <label>Tu nombre<input id="ivN" required maxlength="60" placeholder="Nombre y apellido"></label>
