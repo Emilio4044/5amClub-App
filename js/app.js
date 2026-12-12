@@ -379,12 +379,16 @@
   const clabeFmt = c => c.replace(/^(\d{3})(\d{3})(\d{11})(\d)$/, "$1 $2 $3 $4");
   const waProof = () => `https://wa.me/${C.PHONE_WA}?text=${encodeURIComponent(`Hola ${C.COACH}, te mando el comprobante de mi transferencia del paquete de ${R.PACK} clases 🧾 ${ME.name || ""}`.trim())}`;
   function payInfo() {
-    const p = payCfg(); if (!p.clabe) return `<div class="payinfo"><a class="btn ghost" href="${waProof()}" target="_blank" rel="noopener">🧾 Mandar comprobante por WhatsApp</a></div>`;
-    return `<div class="payinfo"><p class="eyebrow m0">Pagar por transferencia</p>
-      <div class="clabe"><div class="grow">${p.bank || p.holder ? `<div class="meta">${esc([p.bank, p.holder].filter(Boolean).join(" · "))}</div>` : ""}<div class="meta">CLABE</div><b>${clabeFmt(p.clabe)}</b></div><button class="btn ghost sm" data-act="copy" data-v="${p.clabe}">Copiar</button></div>
-      ${p.price ? `<div class="meta">Monto: <b>$${p.price.toLocaleString("es-MX")} MXN</b> · paquete de ${R.PACK} clases</div>` : ""}
+    const p = payCfg(), cash = `<div class="cashline">💵 <b>Efectivo:</b> también puedes pagar en efectivo directo con ${esc(C.COACH)} en clase.</div>`;
+    if (!p.clabe) return `<div class="payinfo">${cash}<a class="btn ghost" href="${waProof()}" target="_blank" rel="noopener">🧾 Mandar comprobante por WhatsApp</a></div>`;
+    const row = (lbl, shown, val) => `<div class="cprow"><div class="grow"><div class="meta">${lbl}</div><b>${esc(shown)}</b></div><button class="btn ghost sm" data-act="copy" data-v="${esc(val)}">Copiar</button></div>`;
+    const all = [`CLABE: ${p.clabe}`, p.bank && `Banco: ${p.bank}`, p.holder && `Titular: ${p.holder}`, p.price && `Monto: $${p.price} MXN`, `Concepto: ${C.CLUB} ${ME.name || ""}`.trim()].filter(Boolean).join("\n");
+    return `<div class="payinfo"><p class="eyebrow m0">🏦 Transferencia · toca “Copiar” y pégalo en tu app del banco</p>
+      <div class="clabe col">${row("CLABE", clabeFmt(p.clabe), p.clabe)}${p.holder ? row("Titular", p.holder, p.holder) : ""}${p.bank ? `<div class="cprow"><div class="grow"><div class="meta">Banco</div><b>${esc(p.bank)}</b></div></div>` : ""}${p.price ? row("Monto (Todo incluido)", "$" + p.price.toLocaleString("es-MX") + " MXN", String(p.price)) : ""}</div>
+      <button class="btn ghost" data-act="copy" data-v="${esc(all)}">📋 Copiar todos los datos</button>
       <a class="btn" href="${waProof()}" target="_blank" rel="noopener">🧾 Mandar comprobante por WhatsApp</a>
-      <p class="sub m0">Manda la captura de tu transferencia. ${esc(C.COACH)} registra tu pago y la app se actualiza. También puedes pagar en efectivo en clase.</p></div>`;
+      <p class="sub m0">Manda la captura de tu transferencia. ${esc(C.COACH)} registra tu pago y la app se actualiza.</p>
+      ${cash}</div>`;
   }
   function payBanner() {
     if (isCoach()) return "";
