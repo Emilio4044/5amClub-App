@@ -663,14 +663,26 @@
   };
   M.perfil = () => `<div class="seg"><button data-act="pf" data-v="perfil" aria-pressed="${!["progreso", "historial", "pagos"].includes(ui.pf)}">Mi perfil</button><button data-act="pf" data-v="historial" aria-pressed="${ui.pf === "historial"}">Mis workouts</button><button data-act="pf" data-v="progreso" aria-pressed="${ui.pf === "progreso"}">Mi progreso</button><button data-act="pf" data-v="pagos" aria-pressed="${ui.pf === "pagos"}">${paySoon() ? "🔴 " : ""}Pagos</button></div>
     ${ui.pf === "progreso" ? M.progreso() : ui.pf === "historial" ? M.historial() : ui.pf === "pagos" ? M.pagos() : M.perfilMain()}`;
+  // Planes y precios (se ven en Perfil → Pagos)
+  const PLANS = () => { const P = C.PRICES || {}; return { all: P.all || +C.PAY_PRICE || 1200, basic: P.basic || 950, pilates: P.pilates || 150, single: P.single || 150 }; };
+  const mx = n => "$" + Number(n).toLocaleString("es-MX");
+  const plansHTML = () => { const P = PLANS();
+    return `<div class="card"><h2>Planes y precios</h2><div class="plans">
+      <div class="plan top"><div class="row between"><h3 class="m0">🌟 Todo incluido</h3><span class="price">${mx(P.all)}<small> /mes</small></span></div>
+        <ul class="ticks"><li>${R.PACK} clases al mes (lun, mié, vie)</li><li>Pilates y yoga incluidos</li><li>Eventos especiales incluidos</li><li>Workout en video cuando no puedes venir (“Lo hago fuera”)</li></ul></div>
+      <div class="plan"><div class="row between"><h3 class="m0">💪 Básico</h3><span class="price">${mx(P.basic)}<small> /mes</small></span></div>
+        <ul class="ticks"><li>8 clases al mes (2 por semana)</li><li class="no">Sin pilates, eventos ni video</li></ul></div>
+      <div class="extras"><div class="row between"><span>🧘 Clase de pilates</span><b>${mx(P.pilates)}</b></div><div class="row between"><span>🎟️ Clase suelta</span><b>${mx(P.single)}</b></div>
+        <p class="sub m0">Para quien no tiene Todo incluido.</p></div></div></div>`; };
   M.pagos = () => {
     const m = ms(ME.id), pu = m && m.paid_until, ps = R.payState(pu), n = payDays(), soon = paySoon(), p = payCfg();
-    if (isCoach()) return `<div><h1>Pagos</h1><p class="sub">Así ven esta pantalla tus miembros. Tú no pagas 😉</p></div><div class="card">${payInfo()}</div>`;
+    if (isCoach()) return `<div><h1>Pagos</h1><p class="sub">Así ven esta pantalla tus miembros. Tú no pagas 😉</p></div>${plansHTML()}<div class="card"><h2>💳 Cómo pagar</h2>${payInfo()}</div>`;
     const when = !pu ? "Aún no hay pago registrado" : n > 0 ? `Tu pago vence ${n === 1 ? "mañana" : "en " + n + " días"}` : n === 0 ? "Hoy toca pagar" : `Tu paquete terminó el ${R.fmt(pu)}`;
-    return `<div><h1>Pagos</h1><p class="sub">Paquete de ${R.PACK} clases (lun, mié, vie)${p.price ? ` · $${p.price.toLocaleString("es-MX")} MXN` : ""}.</p></div>
+    return `<div><h1>Pagos</h1></div>
     <div class="card ${soon ? "payalert" : ""}"><div class="row between"><h2>${soon ? "⚠️ " : ""}${when}</h2><span class="pill ${ps.k}">${ps.l}</span></div>
       <div class="kpis"><div class="kpi"><p class="eyebrow">Próximo pago</p><span class="big">${pu ? R.fmtD(R.nextPayDay(pu)).replace(/^\S+ /, "") : "—"}</span></div><div class="kpi"><p class="eyebrow">Clases restantes</p><span class="big">${pu ? R.classesLeft(pu) : 0}</span></div></div>
       ${payBanner()}</div>
+    ${plansHTML()}
     <div class="card"><h2>💳 Cómo pagar</h2>${payInfo()}</div>
     <p class="sub">${m && m.last_pay ? "Último pago " + R.fmt(m.last_pay) + (m.method ? " por " + esc(m.method.toLowerCase()) : "") + ". " : ""}Las clases se cuentan aunque no vengas. Pilates y eventos no cuentan. Si no alcanzas a pagar, tienes ${R.GRACE} clases de cortesía.</p>`;
   };

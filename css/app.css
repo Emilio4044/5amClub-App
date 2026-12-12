@@ -234,3 +234,14 @@ ul.plain li.wrap.rem>.row{flex:1 1 100%;justify-content:flex-end}
 #gDone .nrow b{min-width:0}
 form label.chk{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;font-weight:500;text-align:left}
 form label.chk input{width:22px;height:22px;flex:none;margin:0}
+.plans{display:grid;gap:12px}
+.plan{border:2px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:8px}
+.plan.top{border-color:var(--accent);background:var(--accent-soft)}
+.plan h3{font-size:18px}
+.price{font-size:20px;font-weight:800;white-space:nowrap}
+.price small{font-size:13px;font-weight:500;color:var(--muted,inherit)}
+ul.ticks{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:15px}
+ul.ticks li{padding-left:1.4em;text-indent:-1.4em}
+ul.ticks li::before{content:"✓ ";font-weight:700;color:var(--ok);display:inline-block;width:1.4em;text-indent:0}
+ul.ticks li.no::before{content:"✕ ";color:var(--bad)}
+.extras{display:grid;gap:6px;padding:4px 2px;font-size:15px}
