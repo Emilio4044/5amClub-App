@@ -540,7 +540,7 @@
       <div class="card"><div class="row between"><h2>Resultados de hoy</h2><span class="meta">${best.length}</span></div>
       ${resList(best)}${best.length && D.kudos !== null ? '<p class="sub m0">Toca 🔥 para aplaudir a tus compañeros.</p>' : ""}</div>` : ldL.length ? `<div class="card"><div class="row between"><h2>🔥 Aplaude a tus compañeros</h2><span class="meta">${R.fmtD(ldR)}</span></div><p class="sub m0">${esc((ldW && ldW.title) || R.clsName(ldR))}</p>${resList(ldL)}</div>` : ""}
     ${R.isClass(t) && afterStart ? watchCard(t) : (() => { const ld = D.wods.map(x => x.class_date).filter(x => x < t && x >= R.add(t, -4) && (myCheckins().includes(x) || D.mine.some(b => b.class_date === x && (b.status === "booked" || b.status === "remote") && b.checked_in !== false))).sort().pop();
-      return ld ? `<div class="card"><h2>📸 Comparte tu último workout</h2><p class="sub m0">${R.fmtD(ld)} · ${esc((wodOf(ld) || {}).title || R.clsName(ld))}. Crea la imagen para tu historia de Instagram.</p><button class="btn insta" data-act="share" data-d="${ld}">📸 Compartir en Instagram</button></div>` : ""; })()}
+      return ld ? `<div class="card"><h2>📸 Comparte tu último workout</h2><p class="sub m0">${R.fmtD(ld)} · ${esc((wodOf(ld) || {}).title || R.clsName(ld))}. Crea la imagen para tu historia de Instagram.</p><button class="btn insta" data-act="share" data-d="${ld}">📸 Compartir en Instagram</button>${D.watch !== null ? `<button class="btn ghost" data-act="wsHist" data-d="${ld}">⌚ ${watchOf(ld) ? "Ver" : "Agregar"} datos del reloj</button>` : ""}</div>` : ""; })()}
     <div class="card"><p class="eyebrow">Tu racha</p>
       <div class="kpis"><div class="kpi"><p class="eyebrow">Seguidas</p><span class="big">${st.n} 🔥</span><span class="meta">clases sin faltar</span></div><div class="kpi"><p class="eyebrow">Esta semana</p><span class="big">${wk}</span><span class="meta">clases</span></div></div>
       <p class="sub m0">${st.next ? "Tu próxima clase vale <b>+" + (10 + st.next) + " puntos</b> (+" + st.next + " por racha)." + (st.nextAt ? " Desde la " + st.nextAt + "ª seguida: +" + st.nextBonus + " extra." : " ¡Racha al máximo!") : "Desde tu " + st.nextAt + "ª clase seguida ganas +" + st.nextBonus + " puntos extra por clase."} Si faltas, empieza de cero.</p></div>
@@ -769,11 +769,12 @@
     return `<div><h1>Mis workouts</h1><p class="sub">${n ? `Has hecho ${plural(n, "workout", "workouts")} con el club. ` : ""}Toca uno para ver los ejercicios.</p></div>
     <div class="seg"><button data-act="hAll" data-v="0" aria-pressed="${!ui.hAll}">Los que hice</button><button data-act="hAll" data-v="1" aria-pressed="${!!ui.hAll}">Todos los del club</button></div>
     <div class="card g0"><ul class="plain hist">${days.map(d => { const w = wodOf(d), r = res.get(d), ws = watchOf(d), dt = R.parse(d);
-      return `<li><details><summary><div class="date"><span>${R.DOW[dt.getDay()]}</span><b>${dt.getDate()}</b><span>${R.MON[dt.getMonth()]}</span></div>
+      const wsOk = D.watch !== null && did(d) && d >= R.add(t, -7), wsOpen = wsOk && ui.wsHist === d;
+      return `<li><details${wsOpen ? " open" : ""}><summary><div class="date"><span>${R.DOW[dt.getDay()]}</span><b>${dt.getDate()}</b><span>${R.MON[dt.getMonth()]}</span></div>
         <div class="grow"><div class="name">${esc(w.title || R.clsName(d))}</div><div class="meta">${R.clsName(d)}${coachOf(d) ? " · con " + esc(coachOf(d)) : ""}${did(d) ? ' · <span class="pill ok">✓ Lo hiciste</span>' : ""}</div>
         ${r && r.type !== "none" ? `<div class="meta">Tu resultado: <b>${esc(scoreText(r))}</b>${r.stars ? " · " + stars(r.stars) : ""}</div>` : ""}</div></summary>
         <div class="histbody">${wodBody(w)}
-        ${ws ? wsTiles(ws) : ""}${did(d) ? `<button class="btn insta sm" data-act="share" data-d="${d}">📸 Compartir en Instagram</button>` : ""}</div></details></li>`; }).join("") || `<li class="empty">${ui.hAll ? "Aún no hay workouts publicados." : "Aquí aparecen los workouts a los que vengas."}</li>`}</ul></div>`;
+        ${wsOpen ? watchCard(d) : `${ws ? wsTiles(ws) : ""}${wsOk ? `<button class="btn ghost sm" data-act="wsHist" data-d="${d}">⌚ ${ws ? "Editar" : "Agregar"} datos del reloj</button>` : ""}${did(d) ? `<button class="btn insta sm" data-act="share" data-d="${d}">📸 Compartir en Instagram</button>` : ""}`}</div></details></li>`; }).join("") || `<li class="empty">${ui.hAll ? "Aún no hay workouts publicados." : "Aquí aparecen los workouts a los que vengas."}</li>`}</ul></div>`;
   };
 
   // ----- Instalar la app -----
@@ -1091,6 +1092,8 @@
       case "cday": ui.cday = v; return render();
       case "hAll": ui.hAll = v === "1"; return render();
       case "wsEdit": ui.wsEdit = d; return render();
+      case "wsHist": ui.tab = "perfil"; ui.pf = "historial"; ui.wsHist = d; ui.wsEdit = d; render();
+        return setTimeout(() => { const c = document.getElementById("wsCard"); if (c) c.scrollIntoView({ block: "center" }); }, 50);
       case "share": return openShare(d);
       case "theme": try { localStorage.setItem("5am-theme", v); } catch (e) { } applyTheme(v); return render();
       case "chat": ui.chat = id || null; return render();
