@@ -44,6 +44,14 @@
   const members = () => D.profiles.filter(p => p.role === "member");
   const ms = id => D.memberships.find(m => m.user_id === id) || null;
   const payOf = id => R.payState((ms(id) || {}).paid_until);
+  // Plan: "all" = Todo incluido (12 clases, pilates, eventos, video) · "basic" = Básico (8 clases en 4 semanas)
+  const BASIC_N = 8;
+  const planOf = id => ((ms(id) || {}).plan === "basic" ? "basic" : "all");
+  const planName = pl => pl === "basic" ? "💪 Básico" : "🌟 Todo incluido";
+  const basicUsed = id => { const m = ms(id), pu = m && m.paid_until; if (!pu) return 0; const a = R.add(pu, -27);
+    return D.bookings.filter(x => x.user_id === id && x.status === "booked" && x.class_date >= a && x.class_date <= pu && R.isPack(x.class_date)).length; };
+  const classesLeftOf = id => { const m = ms(id), pu = m && m.paid_until; if (!pu) return 0; return planOf(id) === "basic" ? Math.max(0, BASIC_N - basicUsed(id)) : R.classesLeft(pu); };
+  const basicFull = (id, d) => { const m = ms(id), pu = m && m.paid_until; return planOf(id) === "basic" && pu && R.isPack(d) && d <= pu && basicUsed(id) >= BASIC_N; };
   const sure = m => api.mode === "demo" || confirm(m);
   const plural = (n, a, b) => n + " " + (n === 1 ? a : b);
 
@@ -382,9 +390,9 @@
     const p = payCfg(), cash = `<div class="cashline">💵 <b>Efectivo:</b> también puedes pagar en efectivo directo con ${esc(C.COACH)} en clase.</div>`;
     if (!p.clabe) return `<div class="payinfo">${cash}<a class="btn ghost" href="${waProof()}" target="_blank" rel="noopener">🧾 Mandar comprobante por WhatsApp</a></div>`;
     const row = (lbl, shown, val) => `<div class="cprow"><div class="grow"><div class="meta">${lbl}</div><b>${esc(shown)}</b></div><button class="btn ghost sm" data-act="copy" data-v="${esc(val)}">Copiar</button></div>`;
-    const all = [`CLABE: ${p.clabe}`, p.bank && `Banco: ${p.bank}`, p.holder && `Titular: ${p.holder}`, p.price && `Monto: $${p.price} MXN`, `Concepto: ${C.CLUB} ${ME.name || ""}`.trim()].filter(Boolean).join("\n");
+    const all = [`CLABE: ${p.clabe}`, p.bank && `Banco: ${p.bank}`, p.holder && `Titular: ${p.holder}`, `Monto: ${mx(isCoach() || planOf(ME.id) !== "basic" ? PLANS().all : PLANS().basic)} MXN`, `Concepto: ${C.CLUB} ${ME.name || ""}`.trim()].filter(Boolean).join("\n");
     return `<div class="payinfo"><p class="eyebrow m0">🏦 Transferencia · toca “Copiar” y pégalo en tu app del banco</p>
-      <div class="clabe col">${row("CLABE", clabeFmt(p.clabe), p.clabe)}${p.holder ? row("Titular", p.holder, p.holder) : ""}${p.bank ? `<div class="cprow"><div class="grow"><div class="meta">Banco</div><b>${esc(p.bank)}</b></div></div>` : ""}${p.price ? row("Monto (Todo incluido)", "$" + p.price.toLocaleString("es-MX") + " MXN", String(p.price)) : ""}</div>
+      <div class="clabe col">${row("CLABE", clabeFmt(p.clabe), p.clabe)}${p.holder ? row("Titular", p.holder, p.holder) : ""}${p.bank ? `<div class="cprow"><div class="grow"><div class="meta">Banco</div><b>${esc(p.bank)}</b></div></div>` : ""}${(() => { const pl = isCoach() ? "all" : planOf(ME.id), amt = pl === "basic" ? PLANS().basic : PLANS().all; return row("Monto (" + (pl === "basic" ? "Básico" : "Todo incluido") + ")", mx(amt) + " MXN", String(amt)); })()}</div>
       <button class="btn ghost" data-act="copy" data-v="${esc(all)}">📋 Copiar todos los datos</button>
       <a class="btn" href="${waProof()}" target="_blank" rel="noopener">🧾 Mandar comprobante por WhatsApp</a>
       <p class="sub m0">Manda la captura de tu transferencia. ${esc(C.COACH)} registra tu pago y la app se actualiza.</p>
@@ -394,7 +402,7 @@
     if (isCoach()) return "";
     const m = ms(ME.id), pu = m && m.paid_until, ps = R.payState(pu), ge = R.graceEnd(pu);
     if (!pu) return `<div class="paybar bad"><b>Aún no hay pago registrado</b><div class="pbs">Paga tu paquete de ${R.PACK} clases con ${esc(C.COACH)} (efectivo o transferencia) para poder reservar.</div></div>`;
-    if (ps.k === "ok") return `<div class="paybar ok"><b>Estás al corriente</b> · próximo pago: ${R.fmtD(R.nextPayDay(pu))}<div class="pbs">Clases restantes: ${R.classesLeft(pu)}. Si no alcanzas a pagar, tienes ${R.GRACE} clases de cortesía (hasta el ${R.fmtD(ge)}).</div></div>`;
+    if (ps.k === "ok") return `<div class="paybar ok"><b>Estás al corriente</b> · próximo pago: ${R.fmtD(R.nextPayDay(pu))}<div class="pbs">Clases restantes: ${classesLeftOf(ME.id)}${planOf(ME.id) === "basic" ? " de " + BASIC_N : ""}. Si no alcanzas a pagar, tienes ${R.GRACE} clases de cortesía (hasta el ${R.fmtD(ge)}).</div></div>`;
     if (ps.k === "warn" && R.today() === R.nextPayDay(pu)) return `<div class="paybar warn"><b>Hoy toca renovar tu paquete</b> · ${R.PACK} clases<div class="pbs">Paga con ${esc(C.COACH)} en efectivo o transferencia. Si hoy no alcanzas, puedes seguir reservando hasta el ${R.fmtD(ge)}.</div></div>`;
     if (ps.k === "warn") return `<div class="paybar warn"><b>Clases de cortesía</b> · tu paquete terminó el ${R.fmt(pu)}<div class="pbs">Puedes reservar hasta el ${R.fmtD(ge)}. Después ya no podrás reservar. Paga con ${esc(C.COACH)} para seguir.</div></div>`;
     return `<div class="paybar bad"><b>Reservas bloqueadas</b> · tu paquete terminó el ${R.fmt(pu)}<div class="pbs">Las ${R.GRACE} clases de cortesía ya pasaron. Paga con ${esc(C.COACH)} para volver a reservar.</div></div>`;
@@ -421,7 +429,7 @@
   const waVideo = d => `https://wa.me/${C.PHONE_WA}?text=${encodeURIComponent(`Hola ${C.COACH}, hice el workout del ${R.fmtD(d)} fuera de clase. Aquí va mi video 💪`)}`;
   function bookBtn(d, small) {
     const r = bk(d), inL = r.list.includes(ME.id), inW = r.wait.includes(ME.id), inR = (r.remote || []).includes(ME.id), full = r.list.length >= R.CUPO, ok = R.canChange(d);
-    const m = ms(ME.id), payOk = isCoach() || (m && R.canBookDay(m.paid_until, d)), sm = small ? " sm" : "", remOk = remoteOn() && d >= T() && payOk;
+    const m = ms(ME.id), payOk = isCoach() || (m && R.canBookDay(m.paid_until, d)), sm = small ? " sm" : "", remOk = remoteOn() && d >= T() && payOk && (isCoach() || planOf(ME.id) !== "basic");
     const fuera = remOk ? `<button class="btn ghost${sm}" data-act="bookRemote" data-d="${d}">📹 Lo hago fuera</button>` : "";
     const two = (a, b) => b ? `<div class="bkwrap">${a}${b}</div>` : a;
     if (inR) { const row = D.bookings.find(b => b.class_date === d && b.user_id === ME.id) || {};
@@ -429,6 +437,7 @@
     if (inL) return two(`<button class="btn ghost${sm}" data-act="cancel" data-d="${d}" ${ok ? "" : "disabled"}>${ok ? "Cancelar reserva" : "Ya no se puede cancelar"}</button>`, remOk ? fuera : "");
     if (inW) return two(`<button class="btn ghost${sm}" data-act="cancel" data-d="${d}">Salir de espera (#${r.wait.indexOf(ME.id) + 1})</button>`, fuera);
     if (!payOk) return `<button class="btn ghost${sm}" disabled>Requiere pago</button>`;
+    if (!isCoach() && basicFull(ME.id, d)) return `<button class="btn ghost${sm}" disabled>Ya usaste tus ${BASIC_N} clases</button>`;
     if (!ok) return fuera || `<button class="btn ghost${sm}" disabled>Reservas cerradas</button>`;
     if (full) return two(`<button class="btn ghost${sm}" data-act="book" data-d="${d}">Lista de espera</button>`, fuera);
     return two(`<button class="btn${sm}" data-act="book" data-d="${d}">Reservar</button>`, fuera);
@@ -492,7 +501,7 @@
     <div class="card g0">${days.map(d => {
       const r = bk(d), dt = R.parse(d), grace = !isCoach() && m && m.paid_until && d > m.paid_until && d <= ge, lock = !isCoach() && (!m || !ge || d > ge);
       return `<div class="day"><div class="date"><span>${R.DOW[dt.getDay()]}</span><b>${dt.getDate()}</b></div>
-        <div class="grow"><div class="name">${R.clsName(d)} · ${R.HOURS}${coachOf(d) ? ` <span class="pill acc">con ${esc(coachOf(d))}</span>` : ""}${grace ? ' <span class="pill warn">Cortesía</span>' : lock ? ' <span class="pill bad">Requiere pago</span>' : ""}</div>
+        <div class="grow"><div class="name">${R.clsName(d)} · ${R.HOURS}${coachOf(d) ? ` <span class="pill acc">con ${esc(coachOf(d))}</span>` : ""}${grace ? ' <span class="pill warn">Cortesía</span>' : lock ? ' <span class="pill bad">Requiere pago</span>' : ""}${!isCoach() && planOf(ME.id) === "basic" && R.isYoga(d) ? ` <span class="pill warn">+${mx(PLANS().pilates)}</span>` : ""}</div>
         <div class="meta">${r.list.length}/${R.CUPO} lugares${r.wait.length ? " · " + r.wait.length + " en espera" : ""}${r.remote.length ? " · 📹 " + r.remote.length + " fuera" : ""}${r.remote.includes(ME.id) ? ' <span class="pill acc">Lo haces fuera</span>' : ""}</div>
         <div class="bar mt6"><i style="width:${Math.min(100, r.list.length / R.CUPO * 100)}%"></i></div>
         <details><summary>Quién viene (${r.list.length})</summary>${whoHTML(r.list)}</details></div>${bookBtn(d, true)}</div>`;
@@ -670,11 +679,11 @@
   // Planes y precios (se ven en Perfil → Pagos)
   const PLANS = () => { const P = C.PRICES || {}; return { all: P.all || +C.PAY_PRICE || 1200, basic: P.basic || 950, pilates: P.pilates || 150, single: P.single || 150 }; };
   const mx = n => "$" + Number(n).toLocaleString("es-MX");
-  const plansHTML = () => { const P = PLANS();
+  const plansHTML = mine => { const P = PLANS(), tag = k => mine === k ? '<span class="pill ok mytag">Tu plan</span>' : "";
     return `<div class="card"><h2>Planes y precios</h2><div class="plans">
-      <div class="plan top"><div class="row between"><h3 class="m0">🌟 Todo incluido</h3><span class="price">${mx(P.all)}<small> /mes</small></span></div>
+      <div class="plan top"><div class="row between"><h3 class="m0">🌟 Todo incluido ${tag("all")}</h3><span class="price">${mx(P.all)}<small> /mes</small></span></div>
         <ul class="ticks"><li>${R.PACK} clases al mes (lun, mié, vie)</li><li>Pilates y yoga incluidos</li><li>Eventos especiales incluidos</li><li>Workout en video cuando no puedes venir (“Lo hago fuera”)</li></ul></div>
-      <div class="plan"><div class="row between"><h3 class="m0">💪 Básico</h3><span class="price">${mx(P.basic)}<small> /mes</small></span></div>
+      <div class="plan"><div class="row between"><h3 class="m0">💪 Básico ${tag("basic")}</h3><span class="price">${mx(P.basic)}<small> /mes</small></span></div>
         <ul class="ticks"><li>8 clases al mes (2 por semana)</li><li class="no">Sin pilates, eventos ni video</li></ul></div>
       <div class="extras"><div class="row between"><span>🧘 Clase de pilates</span><b>${mx(P.pilates)}</b></div><div class="row between"><span>🎟️ Clase suelta</span><b>${mx(P.single)}</b></div>
         <p class="sub m0">Para quien no tiene Todo incluido.</p></div></div></div>`; };
@@ -684,9 +693,10 @@
     const when = !pu ? "Aún no hay pago registrado" : n > 0 ? `Tu pago vence ${n === 1 ? "mañana" : "en " + n + " días"}` : n === 0 ? "Hoy toca pagar" : `Tu paquete terminó el ${R.fmt(pu)}`;
     return `<div><h1>Pagos</h1></div>
     <div class="card ${soon ? "payalert" : ""}"><div class="row between"><h2>${soon ? "⚠️ " : ""}${when}</h2><span class="pill ${ps.k}">${ps.l}</span></div>
-      <div class="kpis"><div class="kpi"><p class="eyebrow">Próximo pago</p><span class="big">${pu ? R.fmtD(R.nextPayDay(pu)).replace(/^\S+ /, "") : "—"}</span></div><div class="kpi"><p class="eyebrow">Clases restantes</p><span class="big">${pu ? R.classesLeft(pu) : 0}</span></div></div>
+      <div class="kpis"><div class="kpi"><p class="eyebrow">Próximo pago</p><span class="big">${pu ? R.fmtD(R.nextPayDay(pu)).replace(/^\S+ /, "") : "—"}</span></div><div class="kpi"><p class="eyebrow">Clases restantes</p><span class="big">${pu ? classesLeftOf(ME.id) : 0}</span></div></div>
+      <p class="meta m0">Tu plan: <b>${planName(planOf(ME.id))}</b></p>
       ${payBanner()}</div>
-    ${plansHTML()}
+    ${plansHTML(planOf(ME.id))}
     <div class="card"><h2>💳 Cómo pagar</h2>${payInfo()}</div>
     <p class="sub">${m && m.last_pay ? "Último pago " + R.fmt(m.last_pay) + (m.method ? " por " + esc(m.method.toLowerCase()) : "") + ". " : ""}Las clases se cuentan aunque no vengas. Pilates y eventos no cuentan. Si no alcanzas a pagar, tienes ${R.GRACE} clases de cortesía.</p>`;
   };
@@ -765,11 +775,11 @@
     return `<div><h1>Pagos</h1><p class="sub">Un pago = ${R.PACK} clases (lun, mié, vie), se usen o no. Pilates y eventos no cuentan. Al terminar hay ${R.GRACE} clases de cortesía.</p></div>
     <div class="kpis k3"><div class="kpi"><p class="eyebrow">Al corriente</p><span class="big okc">${c.ok}</span></div><div class="kpi"><p class="eyebrow">Cortesía</p><span class="big warnc">${c.warn}</span></div><div class="kpi"><p class="eyebrow">Bloqueados</p><span class="big badc">${c.bad}</span></div></div>
     <div class="card g0">${list.map(m => { const x = ms(m.id), pu = x && x.paid_until, ps = R.payState(pu), open = ui.payOpen === m.id, npu = R.newPaidUntil(pu);
-      const info = !pu ? "Sin pago registrado" : ps.k === "ok" ? "Pagado hasta " + R.fmtD(pu) + " · " + plural(R.classesLeft(pu), "clase restante", "clases restantes") : ps.k === "warn" ? "Cortesía hasta " + R.fmtD(R.graceEnd(pu)) : "Bloqueado · terminó el " + R.fmt(pu);
+      const info = !pu ? "Sin pago registrado" : ps.k === "ok" ? (planOf(m.id) === "basic" ? "Básico · " : "") + "Pagado hasta " + R.fmtD(pu) + " · " + plural(classesLeftOf(m.id), "clase restante", "clases restantes") : ps.k === "warn" ? "Cortesía hasta " + R.fmtD(R.graceEnd(pu)) : "Bloqueado · terminó el " + R.fmt(pu);
       return `<div class="day">${av(m.id)}<div class="grow"><div class="name">${esc(fullName(m))}</div><div class="meta">${info}</div></div><span class="pill ${ps.k}">${ps.l}</span>
         <div class="full row end wrap">${ps.k !== "ok" ? `<button class="btn ghost sm" data-act="remind" data-id="${m.id}">Copiar recordatorio</button>` : ""}<button class="btn sm ${open ? "ghost" : ""}" data-act="payOpen" data-id="${m.id}">${open ? "Cerrar" : "Registrar pago"}</button></div>
-        ${open ? `<form class="payForm full col" data-id="${m.id}" data-pu="${npu}"><div class="grid2"><label>Forma de pago<select name="method"><option>Efectivo</option><option ${x && x.method === "Transferencia" ? "selected" : ""}>Transferencia</option></select></label><label>Monto (opcional)<input name="amount" type="number" inputmode="decimal" min="0" step="50" placeholder="MXN"></label></div>
-          <p class="sub m0">Nuevo paquete: ${R.PACK} clases, pagado hasta el <b>${R.fmtD(npu)}</b>.</p><button class="btn" type="submit">Guardar pago</button></form>` : ""}</div>`; }).join("") || '<p class="empty">Aún no hay miembros.</p>'}</div>
+        ${open ? `<form class="payForm full col" data-id="${m.id}" data-pu="${npu}"><label>Plan<select name="plan"><option value="all">🌟 Todo incluido · ${mx(PLANS().all)}</option><option value="basic" ${planOf(m.id) === "basic" ? "selected" : ""}>💪 Básico · ${mx(PLANS().basic)}</option></select></label><div class="grid2"><label>Forma de pago<select name="method"><option>Efectivo</option><option ${x && x.method === "Transferencia" ? "selected" : ""}>Transferencia</option></select></label><label>Monto (opcional)<input name="amount" type="number" inputmode="decimal" min="0" step="50" placeholder="MXN"></label></div>
+          <p class="sub m0">Nuevo paquete hasta el <b>${R.fmtD(npu)}</b>: Todo incluido = ${R.PACK} clases + pilates, eventos y video · Básico = ${BASIC_N} clases.</p><button class="btn" type="submit">Guardar pago</button></form>` : ""}</div>`; }).join("") || '<p class="empty">Aún no hay miembros.</p>'}</div>
     <p class="sub">Un miembro bloqueado no puede reservar hasta que registres su pago.</p>
     ${payColsOk() ? (() => { const p = payCfg(); return `<div class="card"><h2>🏦 Datos para transferencia</h2><form id="payCfgForm" class="col">
       <label>CLABE (18 dígitos)<input id="pcC" inputmode="numeric" maxlength="22" value="${esc(p.clabe)}" placeholder="000 000 00000000000 0"></label>
@@ -1140,7 +1150,7 @@
     }
     if (f.classList.contains("payForm")) {
       const fd = new FormData(f), uid = f.dataset.id, pu = f.dataset.pu;
-      return act(async () => { await api.registerPayment(uid, { method: fd.get("method"), amount: fd.get("amount") ? +fd.get("amount") : null, paid_until: pu }); ui.payOpen = null; }, "Pago registrado hasta el " + R.fmt(pu));
+      return act(async () => { await api.registerPayment(uid, { method: fd.get("method"), amount: fd.get("amount") ? +fd.get("amount") : null, paid_until: pu, plan: fd.get("plan") || "all" }); ui.payOpen = null; }, "Pago registrado hasta el " + R.fmt(pu));
     }
   });
 

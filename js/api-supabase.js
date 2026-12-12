@@ -42,7 +42,13 @@ window.makeSupabaseApi = function (C) {
     async payments(userId) { return ok(await sb.from("payments").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(12)); },
     async registerPayment(userId, p) {
       ok(await sb.from("payments").insert({ user_id: userId, amount: p.amount || null, method: p.method, paid_until: p.paid_until }));
-      ok(await sb.from("memberships").upsert({ user_id: userId, paid_until: p.paid_until, last_pay: R.today(), method: p.method }));
+      const row = { user_id: userId, paid_until: p.paid_until, last_pay: R.today(), method: p.method, plan: p.plan || "all" };
+      const r = await sb.from("memberships").upsert(row);
+      if (r.error && /plan/.test(r.error.message || "")) {
+        if (row.plan === "basic") throw new Error("Para el plan Básico falta ejecutar 16_plan_basico.sql en Supabase");
+        delete row.plan; return ok(await sb.from("memberships").upsert(row));
+      }
+      ok(r);
     },
 
     // ---------- Clases ----------

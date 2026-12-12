@@ -111,7 +111,7 @@ window.makeDemoApi = function () {
     async registerPayment(userId, p) {
       D().payments.push({ id: nid(), user_id: userId, amount: p.amount || null, method: p.method, paid_at: R.today(), paid_until: p.paid_until, created_at: new Date().toISOString() });
       const m = D().memberships.find(x => x.user_id === userId);
-      const row = { user_id: userId, paid_until: p.paid_until, last_pay: R.today(), method: p.method };
+      const row = { user_id: userId, paid_until: p.paid_until, last_pay: R.today(), method: p.method, plan: p.plan || "all" };
       if (m) Object.assign(m, row); else D().memberships.push(row);
       save();
     },

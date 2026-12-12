@@ -250,3 +250,4 @@ ul.ticks li.no::before{content:"✕ ";color:var(--bad)}
 .cprow:last-child{border-bottom:0}
 .cprow b{font-size:16px;font-variant-numeric:tabular-nums}
 .cashline{border-radius:12px;background:var(--ok-soft);padding:10px 12px;font-size:15px;line-height:1.4}
+.mytag{font-size:12px;vertical-align:middle;margin-left:4px}
