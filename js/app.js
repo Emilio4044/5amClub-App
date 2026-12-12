@@ -44,7 +44,7 @@
   const members = () => D.profiles.filter(p => p.role === "member");
   const ms = id => D.memberships.find(m => m.user_id === id) || null;
   const payOf = id => R.payState((ms(id) || {}).paid_until);
-  // Plan: "all" = Todo incluido (12 clases, pilates, eventos, video) · "basic" = Básico (8 clases en 4 semanas)
+  // Plan: "all" = Todo incluido (12 clases, pilates, video) · "basic" = Básico (8 clases en 4 semanas)
   const BASIC_N = 8;
   const planOf = id => ((ms(id) || {}).plan === "basic" ? "basic" : "all");
   const planName = pl => pl === "basic" ? "💪 Básico" : "🌟 Todo incluido";
@@ -855,7 +855,7 @@
       return `<div class="day">${av(m.id)}<div class="grow"><div class="name">${esc(fullName(m))}</div><div class="meta">${info}</div></div><span class="pill ${ps.k}">${ps.l}</span>
         <div class="full row end wrap">${ps.k !== "ok" ? `<button class="btn ghost sm" data-act="remind" data-id="${m.id}">Copiar recordatorio</button>` : ""}<button class="btn sm ${open ? "ghost" : ""}" data-act="payOpen" data-id="${m.id}">${open ? "Cerrar" : "Registrar pago"}</button></div>
         ${open ? `<form class="payForm full col" data-id="${m.id}" data-pu="${npu}"><label>Plan<select name="plan"><option value="all">🌟 Todo incluido · ${mx(PLANS().all)}</option><option value="basic" ${planOf(m.id) === "basic" ? "selected" : ""}>💪 Básico · ${mx(PLANS().basic)}</option></select></label><div class="grid2"><label>Forma de pago<select name="method"><option>Efectivo</option><option ${x && x.method === "Transferencia" ? "selected" : ""}>Transferencia</option></select></label><label>Monto (opcional)<input name="amount" type="number" inputmode="decimal" min="0" step="50" placeholder="MXN"></label></div>
-          <p class="sub m0">Nuevo paquete hasta el <b>${R.fmtD(npu)}</b>: Todo incluido = ${R.PACK} clases + pilates, eventos y video · Básico = ${BASIC_N} clases.</p><button class="btn" type="submit">Guardar pago</button></form>` : ""}</div>`; }).join("") || '<p class="empty">Aún no hay miembros.</p>'}</div>
+          <p class="sub m0">Nuevo paquete hasta el <b>${R.fmtD(npu)}</b>: Todo incluido = ${R.PACK} clases + pilates/yoga 1 vez al mes y video · Básico = ${BASIC_N} clases.</p><button class="btn" type="submit">Guardar pago</button></form>` : ""}</div>`; }).join("") || '<p class="empty">Aún no hay miembros.</p>'}</div>
     <p class="sub">Un miembro bloqueado no puede reservar hasta que registres su pago.</p>
     ${payColsOk() ? (() => { const p = payCfg(); return `<div class="card"><h2>🏦 Datos para transferencia</h2><form id="payCfgForm" class="col">
       <label>CLABE (18 dígitos)<input id="pcC" inputmode="numeric" maxlength="22" value="${esc(p.clabe)}" placeholder="000 000 00000000000 0"></label>
