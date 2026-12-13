@@ -697,3 +697,11 @@ begin
 end $$;
 
 notify pgrst, 'reload schema';
+
+-- ---------- Paso 18: sábado extra de yoga ----------
+create or replace function public.is_class_day(d date) returns boolean
+language sql immutable as $$
+  select public.is_pack_class(d)
+      or (extract(isodow from d) = 6 and extract(day from d) <= 7)
+      or d in (date '2027-01-09')
+$$;

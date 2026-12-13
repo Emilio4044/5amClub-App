@@ -17,13 +17,14 @@
   R.monthStart = (s = R.today()) => s.slice(0, 8) + "01";
   R.weekStart = s => { const d = R.parse(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return R.iso(d); };
 
-  // Días especiales (cambiar también en Supabase: función is_pack_class, ver 15_dias_especiales.sql)
+  // Días especiales (cambiar también en Supabase: is_pack_class en 15_dias_especiales.sql, is_class_day en 18_yoga_9_enero.sql)
   R.EXTRA = ["2026-12-22"];   // clase extra (martes 22 dic, en lugar del viernes 25)
   R.OFF = ["2026-12-25"];     // sin clase (Navidad)
+  R.YOGA = ["2027-01-09"];    // sábado extra de yoga (sábado 9 ene)
   R.isPack = s => !R.OFF.includes(s) && (R.EXTRA.includes(s) || [1, 3, 5].includes(R.parse(s).getDay()));
-  R.isYoga = s => { const d = R.parse(s); return d.getDay() === 6 && d.getDate() <= 7; };
+  R.isYoga = s => { const d = R.parse(s); return R.YOGA.includes(s) || (d.getDay() === 6 && d.getDate() <= 7); };
   R.isClass = s => R.isPack(s) || R.isYoga(s);
-  R.clsName = s => R.isYoga(s) ? "Pilates y estiramiento" : R.parse(s).getDay() === 5 ? "Partner-Workout" : "Entrenamiento";
+  R.clsName = s => R.YOGA.includes(s) ? "Yoga" : R.isYoga(s) ? "Pilates y estiramiento" : R.parse(s).getDay() === 5 ? "Partner-Workout" : "Entrenamiento";
 
   R.classDays = (from, to) => { const out = []; let x = from; while (x <= to) { if (R.isClass(x)) out.push(x); x = R.add(x, 1); } return out; };
   // Hoy cuenta como "próxima clase" hasta que termina (6:30 am)
