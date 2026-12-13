@@ -549,7 +549,7 @@
   };
 
   M.agenda = () => {
-    const t = T(), days = R.classDays(R.nextClass(), R.add(t, 14)), m = ms(ME.id), ge = m && R.graceEnd(m.paid_until);
+    const t = T(), days = R.classDays(R.nextClass(), R.add(t, isCoach() ? 31 : 14)), m = ms(ME.id), ge = m && R.graceEnd(m.paid_until);
     const mine = D.mine.filter(b => b.checked_in === true && b.class_date >= R.monthStart()).length;
     return `<div><h1>Agenda</h1><p class="sub">Lunes y miércoles entrenamiento, viernes partner-workout en parejas, primer sábado del mes pilates y estiramiento · ${R.HOURS} am · cupo ${R.CUPO} · reservas y cancelaciones hasta las 22:00 del día anterior</p></div>
     ${(() => { const st = R.payState(m && m.paid_until).k; return !isCoach() && (!m || !m.paid_until || st === "bad") ? `<p class="note">Para reservar, revisa tu pago en <button class="linkbtn" data-act="goPerfil">tu perfil</button>.</p>` : ""; })()}
@@ -796,8 +796,8 @@
   const A = {};
 
   A.clase = () => {
-    const t = T(), past = R.classDays(R.add(t, -14), t).filter(d => d < R.nextClass()).slice(-3), next = R.classDays(R.nextClass(), R.add(t, 14));
-    const opts = past.concat(next.slice(0, 4));
+    const t = T(), past = R.classDays(R.add(t, -14), t).filter(d => d < R.nextClass()).slice(-3), next = R.classDays(R.nextClass(), R.add(t, 31));
+    const opts = past.concat(next);   // el coach ve un mes hacia adelante (para cargar pilates, yoga, etc.)
     if (!ui.cday || !opts.includes(ui.cday)) ui.cday = R.nextClass();
     const d = ui.cday, r = bk(d), w = wodOf(d) || { title: "", type: "amrap", cap: null, note: "", items: [] };
     const came = r.rows.filter(b => (b.status === "booked" || b.status === "remote") && b.checked_in === true).length;
