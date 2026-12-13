@@ -21,6 +21,8 @@
   R.EXTRA = ["2026-12-22"];   // clase extra (martes 22 dic, en lugar del viernes 25)
   R.OFF = ["2026-12-25", "2027-01-02"];  // sin clase (Navidad; sábado 2 ene: el pilates/yoga de enero es el 9)
   R.YOGA = ["2027-01-09"];    // yoga en lugar del primer sábado (sábado 9 ene)
+  R.REMOTE_ONLY = ["2026-12-28", "2026-12-30", "2027-01-01"];  // sin clase presencial: solo “Lo hago fuera” (19_solo_fuera.sql)
+  R.remoteOnly = s => R.REMOTE_ONLY.includes(s);
   R.isPack = s => !R.OFF.includes(s) && (R.EXTRA.includes(s) || [1, 3, 5].includes(R.parse(s).getDay()));
   R.isYoga = s => { const d = R.parse(s); return R.YOGA.includes(s) || (!R.OFF.includes(s) && d.getDay() === 6 && d.getDate() <= 7); };
   R.isClass = s => R.isPack(s) || R.isYoga(s);

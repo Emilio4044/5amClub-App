@@ -484,6 +484,7 @@
     if (inL) return two(`<button class="btn ghost${sm}" data-act="cancel" data-d="${d}" ${ok ? "" : "disabled"}>${ok ? "Cancelar reserva" : "Ya no se puede cancelar"}</button>`, remOk ? fuera : "");
     if (inW) return two(`<button class="btn ghost${sm}" data-act="cancel" data-d="${d}">Salir de espera (#${r.wait.indexOf(ME.id) + 1})</button>`, fuera);
     if (!payOk) return `<button class="btn ghost${sm}" disabled>Requiere pago</button>`;
+    if (R.remoteOnly(d)) return fuera || `<button class="btn ghost${sm}" disabled>Solo fuera (video)</button>`;
     if (isBasic() && R.isYoga(d)) return extraBox("🧘 " + R.clsName(d), "ir a " + R.clsName(d).toLowerCase() + " el " + R.fmtD(d), sm);
     if (!isCoach() && basicFull(ME.id, d)) return `<button class="btn ghost${sm}" disabled>Ya usaste tus ${BASIC_N} clases</button>`;
     if (!ok) return fuera || `<button class="btn ghost${sm}" disabled>Reservas cerradas</button>`;
@@ -556,7 +557,7 @@
     <div class="card g0">${days.map(d => {
       const r = bk(d), dt = R.parse(d), grace = !isCoach() && m && m.paid_until && d > m.paid_until && d <= ge, lock = !isCoach() && (!m || !ge || d > ge);
       return `<div class="day"><div class="date"><span>${R.DOW[dt.getDay()]}</span><b>${dt.getDate()}</b></div>
-        <div class="grow"><div class="name">${R.clsName(d)} · ${R.HOURS}${coachOf(d) ? ` <span class="pill acc">con ${esc(coachOf(d))}</span>` : ""}${grace ? ' <span class="pill warn">Cortesía</span>' : lock ? ' <span class="pill bad">Requiere pago</span>' : ""}${!isCoach() && planOf(ME.id) === "basic" && R.isYoga(d) ? ` <span class="pill warn">+${mx(PLANS().pilates)}</span>` : ""}</div>
+        <div class="grow"><div class="name">${R.clsName(d)} · ${R.HOURS}${coachOf(d) ? ` <span class="pill acc">con ${esc(coachOf(d))}</span>` : ""}${R.remoteOnly(d) ? ' <span class="pill acc">📹 Solo fuera</span>' : ""}${grace ? ' <span class="pill warn">Cortesía</span>' : lock ? ' <span class="pill bad">Requiere pago</span>' : ""}${!isCoach() && planOf(ME.id) === "basic" && R.isYoga(d) ? ` <span class="pill warn">+${mx(PLANS().pilates)}</span>` : ""}</div>
         <div class="meta">${r.n}/${R.CUPO} lugares${r.wait.length ? " · " + r.wait.length + " en espera" : ""}${r.remote.length ? " · 📹 " + r.remote.length + " fuera" : ""}${r.remote.includes(ME.id) ? ' <span class="pill acc">Lo haces fuera</span>' : ""}</div>
         <div class="bar mt6"><i style="width:${Math.min(100, r.n / R.CUPO * 100)}%"></i></div>
         <details><summary>Quién viene (${r.n})</summary>${whoHTML(r.list, r.guests)}</details></div>${bookBtn(d, true)}</div>`;
