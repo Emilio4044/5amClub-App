@@ -475,7 +475,7 @@
   const extraBox = (title, what, sm) => `<div class="extrabox"><p class="m0"><b>${title}</b> no está incluido en tu plan Básico. Si quieres participar, son <b>${mx(PLANS().pilates)}</b> y se lo pides a ${esc(C.COACH)}.</p><a class="btn ghost${sm || ""}" href="${esc(waExtra(what))}" target="_blank" rel="noopener">Pedir a ${esc(C.COACH)} por WhatsApp</a></div>`;
   function bookBtn(d, small) {
     const r = bk(d), inL = r.list.includes(ME.id), inW = r.wait.includes(ME.id), inR = (r.remote || []).includes(ME.id), full = r.n >= R.CUPO, ok = R.canChange(d);
-    const m = ms(ME.id), payOk = isCoach() || (m && R.canBookDay(m.paid_until, d)), sm = small ? " sm" : "", remOk = remoteOn() && d >= T() && payOk && (isCoach() || planOf(ME.id) !== "basic");
+    const m = ms(ME.id), payOk = isCoach() || (m && R.canBookDay(m.paid_until, d)), sm = small ? " sm" : "", remOk = remoteOn() && d >= T() && payOk && (isCoach() || planOf(ME.id) !== "basic" || R.remoteOnly(d));
     const vidReq = !inR && isBasic() && remoteOn() && d >= T() && payOk && !R.isYoga(d);
     const fuera = remOk ? `<button class="btn ghost${sm}" data-act="bookRemote" data-d="${d}">📹 Lo hago fuera</button>` : vidReq ? `<a class="btn ghost${sm}" href="${esc(waExtra("hacer el workout del " + R.fmtD(d) + " fuera con video"))}" target="_blank" rel="noopener" title="No incluido en tu plan Básico">📹 Video +${mx(PLANS().pilates)}</a>` : "";
     const two = (a, b) => b ? `<div class="bkwrap">${a}${b}</div>` : a;
