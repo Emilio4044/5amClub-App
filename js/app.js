@@ -92,10 +92,11 @@
       api.myResults(R.add(t, -400), t), api.watchStats(R.add(t, -400), t).catch(e => { console.warn(e); return null; }),
       api.classCoaches(R.add(t, -400), to).catch(e => { console.warn(e); return null; }),
       api.kudos(R.add(t, -31), R.add(t, 1)).catch(e => { console.warn(e); return null; }),
-      api.guests(R.add(t, -120), R.add(t, 45)).catch(e => { console.warn(e); return null; })
+      api.guests(R.add(t, -120), R.add(t, 45)).catch(e => { console.warn(e); return null; }),
+      coach ? api.benchDone().catch(e => { console.warn(e); return null; }) : Promise.resolve([])
     ]);
-    const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch, coaches, kudos, guests] = q;
-    D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch, coaches, kudos, guests };
+    const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch, coaches, kudos, guests, bdone] = q;
+    D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch, coaches, kudos, guests, bdone };
     const me = profiles.find(p => p.id === ME.id); if (me) ME = me;
   }
 
@@ -447,10 +448,18 @@
     for (const w of D.wods) if (w.benchmark && bkey(w)) { const k = bkey(w); (g[k] = g[k] || []).push(w); }
     const t = T();
     return Object.values(g).map(L => { L.sort((a, b) => a.class_date.localeCompare(b.class_date)); const past = L.filter(w => w.class_date <= t), fut = L.filter(w => w.class_date > t);
-      const last = past[past.length - 1] || null, src = last || L[L.length - 1];
-      return { w: src, last: last && last.class_date, next: fut[0] && fut[0].class_date, due: !!last && !fut.length && last.class_date <= R.add(t, -BENCH_DAYS) }; })
+      const key = bkey(L[0]), src = past[past.length - 1] || L[L.length - 1];
+      if (D.bdone === null) { const last = past[past.length - 1]; return { key, w: src, last: last && last.class_date, next: fut[0] && fut[0].class_date, due: !!last && !fut.length && last.class_date <= R.add(t, -BENCH_DAYS), pending: null }; }
+      const conf = D.bdone.filter(x => x.bkey === key).map(x => x.done_on).sort(), base = past[0] ? past[0].class_date : null;
+      const last = [base, conf[conf.length - 1]].filter(Boolean).sort().pop() || null;
+      const pend = past.filter(w => last && w.class_date > last).pop();
+      return { key, w: src, last, next: fut[0] && fut[0].class_date, due: !!last && last <= R.add(t, -BENCH_DAYS), pending: pend ? pend.class_date : null }; })
       .sort((a, b) => (b.due - a.due) || String(a.last || "").localeCompare(String(b.last || "")));
   }
+  const fy = d => R.fmt(d) + (d.slice(0, 4) !== T().slice(0, 4) ? " " + d.slice(0, 4) : "");
+  const myBench = k => (D.myRes || []).filter(r => r.type !== "none" && wodOf(r.class_date) && wodOf(r.class_date).benchmark && r.type === wodOf(r.class_date).type && bkey(wodOf(r.class_date)) === k).sort((a, b) => a.class_date.localeCompare(b.class_date));
+  const benchProg = (L, cur) => { if (!L.length) return ""; const best = L.slice().sort(scoreCmp)[0];
+    return `<ul class="plain benchprog">${L.map(r => `<li${r.class_date === cur ? ' class="me"' : ""}><span class="grow">${fy(r.class_date)}</span><b>${esc(scoreText(r))}</b>${r === best && L.length > 1 ? " 🏆" : ""}</li>`).join("")}</ul>`; };
   const monthsAgo = d => Math.max(1, Math.round((R.parse(T()) - R.parse(d)) / (30.4 * 864e5)));
   // Mi resultado anterior en el mismo benchmark
   const prevBench = (w, d) => { if (!w || !w.benchmark) return null; const k = bkey(w);
@@ -684,7 +693,10 @@
   M.progreso = () => {
     const rows = D.meas.slice().sort((a, b) => a.date.localeCompare(b.date)), k = ui.bm, bm = BM.find(x => x[0] === k) || BM[0];
     const sum = BM.map(([key, l, u]) => { const p = rows.filter(r => r[key] != null); return p.length >= 2 ? `<li><span class="grow name">${l}</span><span class="pts">${nf(+p[0][key])} → ${nf(+p[p.length - 1][key])} ${u} (${sg(p[p.length - 1][key] - p[0][key])})</span></li>` : ""; }).join("");
+    const BK = [...new Set(D.wods.filter(w => w.benchmark && bkey(w)).map(bkey))].map(k => ({ k, L: myBench(k) })).filter(x => x.L.length);
     return `<div><h1>Mi progreso</h1><p class="sub">Tus mediciones son privadas: solo tú las ves.</p></div>
+    ${BK.length ? `<div class="card"><h2>⭐ Mis benchmarks</h2><p class="sub m0">Workouts que repetimos de vez en cuando para ver cuánto mejoras.</p>${BK.map(({ k, L }) => { const w = wodOf(L[L.length - 1].class_date), a = L[0], z = L[L.length - 1];
+      return `<div class="bench"><b>${esc(w.title)}</b>${benchProg(L)}${L.length > 1 ? `<p class="m0 meta">${scoreCmp(z, a) < 0 ? "📈 Mejoraste desde " + fy(a.class_date) : scoreCmp(z, a) === 0 ? "Igual que la primera vez" : "La próxima vez vas por tu marca 💪"}</p>` : ""}</div>`; }).join("")}</div>` : ""}
     <div class="card"><h2>Nueva medición</h2><form id="bodyForm" class="col">
       <label>Fecha<input id="bdD" type="date" value="${T()}" max="${T()}" required></label>
       <div class="grid2"><label>Peso (kg)<input id="bdW" inputmode="decimal" placeholder="ej. 78,4"></label><label>Grasa (%)<input id="bdF" inputmode="decimal" placeholder="ej. 18,5"></label></div>
@@ -772,9 +784,9 @@
     <div class="card g0"><ul class="plain hist">${days.map(d => { const w = wodOf(d), r = res.get(d), ws = watchOf(d), dt = R.parse(d);
       const wsOk = D.watch !== null && did(d) && d >= R.add(t, -7), wsOpen = wsOk && ui.wsHist === d;
       return `<li><details${wsOpen ? " open" : ""}><summary><div class="date"><span>${R.DOW[dt.getDay()]}</span><b>${dt.getDate()}</b><span>${R.MON[dt.getMonth()]}</span></div>
-        <div class="grow"><div class="name">${esc(w.title || R.clsName(d))}</div><div class="meta">${R.clsName(d)}${coachOf(d) ? " · con " + esc(coachOf(d)) : ""}${did(d) ? ' · <span class="pill ok">✓ Lo hiciste</span>' : ""}</div>
+        <div class="grow"><div class="name">${w.benchmark ? "⭐ " : ""}${esc(w.title || R.clsName(d))}</div><div class="meta">${R.clsName(d)}${coachOf(d) ? " · con " + esc(coachOf(d)) : ""}${did(d) ? ' · <span class="pill ok">✓ Lo hiciste</span>' : ""}</div>
         ${r && r.type !== "none" ? `<div class="meta">Tu resultado: <b>${esc(scoreText(r))}</b>${r.stars ? " · " + stars(r.stars) : ""}</div>` : ""}</div></summary>
-        <div class="histbody">${wodBody(w)}
+        <div class="histbody">${w.benchmark ? `<span class="pill acc">⭐ Benchmark</span>` : ""}${wodBody(w)}${w.benchmark && myBench(bkey(w)).length ? `<div class="bench"><b>⭐ Tu progreso en este benchmark</b>${benchProg(myBench(bkey(w)), d)}</div>` : ""}
         ${wsOpen ? watchCard(d) : `${ws ? wsTiles(ws) : ""}${wsOk ? `<button class="btn ghost sm" data-act="wsHist" data-d="${d}">⌚ ${ws ? "Editar" : "Agregar"} datos del reloj</button>` : ""}${did(d) ? `<button class="btn insta sm" data-act="share" data-d="${d}">📸 Compartir en Instagram</button>` : ""}`}</div></details></li>`; }).join("") || `<li class="empty">${ui.hAll ? "Aún no hay workouts publicados." : "Aquí aparecen los workouts a los que vengas."}</li>`}</ul></div>`;
   };
 
@@ -806,9 +818,11 @@
     const BL = benchList(), due = BL.filter(b => b.due);
     const sent = missSent(), miss = members().filter(m => isMissing(m.id) && !(sent[m.id] && sent[m.id] >= R.add(t, -7))).sort((a, b) => String(lastSeen(b.id) || "").localeCompare(String(lastSeen(a.id) || "")));
     const gs = r.guests, gOk = D.guests !== null;
+    const benchOk = b => D.bdone === null || !(b.due || b.pending) ? "" : `<button class="btn sm" data-act="benchDone" data-v="${esc(b.key)}" data-d="${b.pending || (d <= t ? d : t)}">✓ Ya lo repetimos</button>`;
     const benchUse = b => `<button class="btn ghost sm" data-act="benchUse" data-d="${b.w.class_date}">Usar el ${R.fmtD(d).replace(/^\S+ /, "")}</button>`;
     return `${vidTodoCard()}
-    ${due.length ? `<div class="card accent"><h2>⏱️ Toca repetir ${due.length === 1 ? "un benchmark" : due.length + " benchmarks"}</h2><ul class="plain">${due.map(b => `<li class="wrap"><div class="grow"><div class="name">⭐ ${esc(b.w.title)}</div><div class="meta">Última vez: ${R.fmtD(b.last)} · hace ${plural(monthsAgo(b.last), "mes", "meses")}</div></div>${benchUse(b)}</li>`).join("")}</ul><p class="sub m0">Repítelo para que tus miembros vean su progreso. “Usar” copia el workout al formulario de abajo.</p></div>` : ""}
+    ${due.length ? `<div class="card accent"><h2>⏱️ Toca repetir ${due.length === 1 ? "un benchmark" : due.length + " benchmarks"}</h2><ul class="plain">${due.map(b => `<li class="wrap"><div class="grow"><div class="name">⭐ ${esc(b.w.title)}</div><div class="meta">Última vez: ${R.fmtD(b.last)} · hace ${plural(monthsAgo(b.last), "mes", "meses")}${b.pending ? ` · ¿lo repitieron el ${R.fmtD(b.pending)}?` : ""}</div></div><div class="row">${benchUse(b)}${benchOk(b)}</div></li>`).join("")}</ul>
+      <p class="sub m0">Ya pasaron 4 meses: puedes repetirlo para ver cómo han mejorado tus miembros. Este aviso sigue aquí hasta que toques <b>“✓ Ya lo repetimos”</b>. “Usar” copia el workout al formulario de abajo.</p>${D.bdone === null ? '<p class="sub m0">Para confirmar ejecuta <b>21_benchmark_hecho.sql</b> en Supabase.</p>' : ""}</div>` : ""}
     ${miss.length ? `<div class="card miss"><h2>💛 Hace una semana que no vienen</h2><p class="sub m0">No reservaron en las últimas 3 clases (ni lugar ni video) y no tienen nada reservado. Un mensaje tuyo hace la diferencia.</p>
       <ul class="plain">${miss.map(m => { const ls = lastSeen(m.id), ps = payOf(m.id); return `<li class="wrap">${av(m.id)}<div class="grow"><div class="name">${esc(nameOf(m.id))}</div><div class="meta">${ls ? "Última clase: " + R.fmtD(ls) : "Sin clases recientes"} · <span class="pill ${ps.k}">${ps.l}</span></div></div>
         <div class="row"><a class="btn sm" href="${esc(waMiss(m.id))}" target="_blank" rel="noopener">WhatsApp</a><button class="btn ghost sm" data-act="missSent" data-id="${m.id}">Ya le escribí ✓</button></div></li>`; }).join("")}</ul></div>` : ""}
@@ -843,7 +857,7 @@
       <label>Ejercicios (uno por línea: ejercicio, reps)<textarea id="wI" rows="5" placeholder="Sentadillas, 15&#10;Lagartijas, 10">${esc((w.items || []).map(i => i.filter(Boolean).join(", ")).join("\n"))}</textarea></label>
       <label class="chk"><input type="checkbox" id="wB" ${w.benchmark ? "checked" : ""}> ⭐ Benchmark: recuérdame repetirlo en 4 meses</label>
       <label>Visible para los miembros desde (hora del ${R.fmtD(d)})<input id="wVis" type="time" value="${w.visible_at ? wodHM(w) : WOD_HM}"></label>
-      <button class="btn" type="submit">Guardar entrenamiento</button>${BL.length ? `<details><summary>⭐ Mis benchmarks (${BL.length})</summary><ul class="plain">${BL.map(b => `<li class="wrap"><div class="grow"><div class="name">${esc(b.w.title)}</div><div class="meta">${b.last ? "Última vez: " + R.fmtD(b.last) : "Programado"}${b.next ? " · próximo: " + R.fmtD(b.next) : b.due ? " · <b>toca repetirlo</b>" : b.last ? " · repetir desde el " + R.fmtD(R.add(b.last, BENCH_DAYS)) : ""}</div></div>${benchUse(b)}</li>`).join("")}</ul></details>` : ""}<p class="sub m0">${w.class_date ? wodStatus(w) : "Puedes guardarlo antes: los miembros lo ven en “Hoy” a partir de la hora indicada. Deja la hora vacía para mostrarlo de inmediato."}</p></form></div>`;
+      <button class="btn" type="submit">Guardar entrenamiento</button>${BL.length ? `<details><summary>⭐ Mis benchmarks (${BL.length})</summary><ul class="plain">${BL.map(b => `<li class="wrap"><div class="grow"><div class="name">${esc(b.w.title)}</div><div class="meta">${b.last ? "Última vez: " + R.fmtD(b.last) : "Programado"}${b.pending ? " · sin confirmar: " + R.fmtD(b.pending) : ""}${b.next ? " · programado: " + R.fmtD(b.next) : ""}${b.due ? " · <b>toca repetirlo</b>" : b.last ? " · aviso el " + R.fmtD(R.add(b.last, BENCH_DAYS)) : ""}</div></div><div class="row">${benchUse(b)}${benchOk(b)}</div></li>`).join("")}</ul></details>` : ""}<p class="sub m0">${w.class_date ? wodStatus(w) : "Puedes guardarlo antes: los miembros lo ven en “Hoy” a partir de la hora indicada. Deja la hora vacía para mostrarlo de inmediato."}</p></form></div>`;
   };
 
   A.pagos = () => {
@@ -1117,6 +1131,7 @@
       case "missSent": { const o = missSent(); o[id] = T(); try { localStorage.setItem(MISS_KEY, JSON.stringify(o)); } catch (e) { } toast("Listo · si no reserva, vuelve a salir en una semana"); return render(); }
       case "guestDel": if (!sure("¿Quitar a este invitado de la clase?")) return; return act(() => api.deleteGuest(pid), "Invitado quitado");
       case "invClose": INV = null; try { history.replaceState(null, "", location.pathname); } catch (e) { } return render();
+      case "benchDone": return act(() => api.addBenchDone(v, d), "✓ Confirmado · te aviso otra vez en 4 meses");
       case "benchUse": { const w = D.wods.find(x => x.class_date === d), f = $("#wodForm"); if (!w || !f) return;
         const set = (k, v) => { const x = $("#" + k); if (x) x.value = v == null ? "" : v; };
         set("wT", w.title); set("wTy", w.type); set("wSL", w.score_label || ""); set("wCp", w.cap || ""); set("wN", w.note || ""); set("wI", (w.items || []).map(i => i.filter(Boolean).join(", ")).join("\n"));
@@ -1271,7 +1286,7 @@
 
   // App instalable / sin conexión
   // Actualización automática: si hay una versión nueva publicada, se recarga sola (una vez)
-  const APP_V = "61";
+  const APP_V = "67";
   async function checkVersion() {
     if (location.protocol !== "https:") return;
     try {

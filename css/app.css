@@ -265,3 +265,7 @@ details.guestadd form{margin-top:8px}
 ul.plain li.wrap>.grow{min-width:0;flex:1 1 140px}
 ul.plain li.wrap>.row{flex:1 1 100%;justify-content:flex-end}
 ul.plain li .grow .name{overflow-wrap:anywhere}
+.benchprog{margin:6px 0}
+.benchprog li{padding:4px 0}
+.benchprog li.me{font-weight:700}
+.bench+.bench{margin-top:10px}

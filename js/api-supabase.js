@@ -79,6 +79,8 @@ window.makeSupabaseApi = function (C) {
       if (on) ok(await sb.from("result_kudos").insert({ class_date: d, owner, user_id: uid }));
       else ok(await sb.from("result_kudos").delete().eq("class_date", d).eq("owner", owner).eq("user_id", uid));
     },
+    async benchDone() { return ok(await sb.from("bench_done").select("bkey,done_on")); },
+    async addBenchDone(bkey, done_on) { ok(await sb.from("bench_done").upsert({ bkey, done_on })); },
     async guests(from, to) { return ok(await sb.from("guests").select("*").gte("class_date", from).lte("class_date", to).order("created_at")); },
     async addGuest(d, name, invitedBy) { ok(await sb.from("guests").insert({ class_date: d, name, invited_by: invitedBy || null })); },
     async deleteGuest(id) { ok(await sb.from("guests").delete().eq("id", id)); },
