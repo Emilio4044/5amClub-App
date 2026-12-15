@@ -506,6 +506,17 @@
   // =====================================================================
   const M = {};
 
+  // ----- Cumpleaños de hoy: felicitación para el festejado y aviso para los demás -----
+  const isToday = (t, m, d) => +t.slice(5, 7) === +m && +t.slice(8, 10) === +d;
+  function bdayCards(t) {
+    const mine = D.myBd && D.myBd.bday && isToday(t, D.myBd.bday.slice(5, 7), D.myBd.bday.slice(8, 10));
+    const others = (D.clubBd || []).filter(b => b.user_id !== ME.id && isToday(t, b.month, b.day) && D.profiles.some(p => p.id === b.user_id && ["member", "coach"].includes(p.role)));
+    const nm = esc(nickOf(ME.id) || (ME.name || "").split(" ")[0]);
+    return (mine ? `<div class="card bday"><div class="confetti" aria-hidden="true">${["🎉", "🎂", "🎈", "✨", "🎊", "🥳", "🎉", "🎈"].map((e, i) => `<span style="left:${6 + i * 12}%;animation-delay:${(i % 4) * .45}s">${e}</span>`).join("")}</div>
+      <h2>🎂 ¡Feliz cumpleaños, ${nm}!</h2><p class="m0">Todo el ${esc(C.CLUB)} te desea un día increíble. Gracias por madrugar con nosotros 🌅💪</p><p class="sub m0">— ${esc(C.COACH)} y todo el club</p></div>` : "")
+      + others.map(b => `<div class="card bdayo"><div class="row">${av(b.user_id)}<div class="grow"><h2 class="m0">🎂 Hoy cumple ${esc(nameOf(b.user_id))}</h2><p class="sub m0">¡Mándale una felicitación!</p></div></div>
+        <button class="btn" data-act="bdWish" data-id="${b.user_id}">🎉 Felicitar en el muro</button></div>`).join("");
+  }
   M.hoy = () => {
     const t = T(), tm = R.nextClass(), r = bk(tm), inL = r.list.includes(ME.id), inW = r.wait.includes(ME.id);
     const wd = R.isClass(t) && wodOf(t) ? t : tm, w = wodOf(wd), st = streakOf(ME.id), gm = clubMonth(), goal = (D.settings && D.settings.goal) || 120;
@@ -519,6 +530,7 @@
     const myK = mine ? kudosOf(t, ME.id) : [], nk = newKudos();
     const wk = myCheckins().filter(d => d >= R.weekStart(t)).length;
     return `<div><p class="eyebrow">${R.DOW[R.parse(t).getDay()]} ${R.fmt(t)}</p><h1>Buenos días, ${esc(nickOf(ME.id) || (ME.name || "").split(" ")[0])}</h1></div>
+    ${bdayCards(t)}
     ${(() => { const N = newPosts(); if (!N.length) return ""; const c = N.filter(p => prof(p.user_id).role === "coach").sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
       if (c) return `<div class="card accent tap" data-act="goFeed"><h2>📢 ${esc(nameOf(c.user_id))} publicó en el muro</h2><p class="m0 clamp3">${esc(c.text || "📷 Foto")}</p><div class="row between"><span class="meta">${R.ago(c.created_at)}${N.length > 1 ? " · " + plural(N.length, "publicación nueva", "publicaciones nuevas") : ""}</span><button class="btn sm" data-act="goFeed">Ver en el muro</button></div></div>`;
       return `<div class="card tap" data-act="goFeed"><div class="row between"><span>💬 ${plural(N.length, "publicación nueva", "publicaciones nuevas")} en el muro</span><button class="btn ghost sm" data-act="goFeed">Ver</button></div></div>`; })()}
@@ -1101,6 +1113,7 @@
       case "rk": ui.rk = v; return render();
       case "com": ui.com = v; return render();
       case "goFeed": ui.tab = "comunidad"; ui.com = "feed"; return render();
+      case "bdWish": { ui.tab = "comunidad"; ui.com = "feed"; render(); const x = $("#postIn"); if (x) { x.value = `¡Feliz cumpleaños, ${first(id)}! 🎂🎉 Que tengas un día increíble.`; x.focus(); x.scrollIntoView({ block: "center" }); } return; }
       case "acom": ui.acom = v; ui.chat = null; return render();
       case "pf": ui.pf = v; return render();
       case "bm": ui.bm = v; return render();
@@ -1286,7 +1299,7 @@
 
   // App instalable / sin conexión
   // Actualización automática: si hay una versión nueva publicada, se recarga sola (una vez)
-  const APP_V = "67";
+  const APP_V = "68";
   async function checkVersion() {
     if (location.protocol !== "https:") return;
     try {

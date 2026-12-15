@@ -269,3 +269,11 @@ ul.plain li .grow .name{overflow-wrap:anywhere}
 .benchprog li{padding:4px 0}
 .benchprog li.me{font-weight:700}
 .bench+.bench{margin-top:10px}
+/* Cumpleaños */
+.card.bday{position:relative;overflow:hidden;border:2px solid var(--accent);background:linear-gradient(160deg,var(--accent-soft),var(--surface) 85%);padding-top:44px}
+.card.bday h2{font-size:1.5em}
+.confetti{position:absolute;inset:0;pointer-events:none}
+.confetti span{position:absolute;top:-30px;font-size:22px;animation:fall 2.6s ease-in 3 both}
+@keyframes fall{0%{transform:translateY(0) rotate(0);opacity:1}100%{transform:translateY(240px) rotate(300deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.confetti span{animation:none;top:6px}}
+.card.bdayo{border:2px dashed var(--accent)}
