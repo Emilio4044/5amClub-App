@@ -93,10 +93,11 @@
       api.classCoaches(R.add(t, -400), to).catch(e => { console.warn(e); return null; }),
       api.kudos(R.add(t, -31), R.add(t, 1)).catch(e => { console.warn(e); return null; }),
       api.guests(R.add(t, -120), R.add(t, 45)).catch(e => { console.warn(e); return null; }),
-      coach ? api.benchDone().catch(e => { console.warn(e); return null; }) : Promise.resolve([])
+      coach ? api.benchDone().catch(e => { console.warn(e); return null; }) : Promise.resolve([]),
+      api.classPlaces().catch(e => { console.warn(e); return null; })
     ]);
-    const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch, coaches, kudos, guests, bdone] = q;
-    D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch, coaches, kudos, guests, bdone };
+    const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch, coaches, kudos, guests, bdone, places] = q;
+    D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch, coaches, kudos, guests, bdone, places };
     const me = profiles.find(p => p.id === ME.id); if (me) ME = me;
   }
 
@@ -203,6 +204,11 @@
   // ---------- Coach de cada clase (invitado o el coach principal) ----------
   const coachOf = d => { const c = (D.coaches || []).find(x => x.class_date === d); return c ? c.name : null; };
   const coachName = d => coachOf(d) || C.COACH;
+  // Lugar de cada clase: el del día, o el último marcado "desde este día" antes
+  const placeOf = d => { const L = D.places || [], x = L.find(p => p.class_date === d); if (x) return x;
+    return L.filter(p => p.sticky && p.class_date < d).sort((a, b) => b.class_date.localeCompare(a.class_date))[0] || null; };
+  const mapHref = p => p.map_url && /^https?:\/\//i.test(p.map_url) ? p.map_url : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p.place);
+  const placeLine = d => { const p = placeOf(d); return p ? `<p class="placeby m0">📍 <b>${esc(p.place)}</b> · <a href="${esc(mapHref(p))}" target="_blank" rel="noopener">Cómo llegar</a></p>` : ""; };
   const coachLine = d => coachOf(d) ? `<p class="coachby m0">👋 Esta clase la da <b>${esc(coachOf(d))}</b></p>` : "";
   const wodBody = w => `${w.note ? `<div class="warmup"><p class="eyebrow m0">🔥 Calentamiento</p><p class="m0">${esc(w.note).replace(/\n/g, "<br>")}</p></div>` : ""}
     ${(w.items || []).length ? `${w.note ? '<p class="eyebrow m0 wodlbl">💪 Workout</p>' : ""}<ul class="plain wod">${w.items.map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join("")}</ul>` : ""}`;
@@ -546,7 +552,7 @@
       const what = [needBd ? "tu cumpleaños" : "", needEm ? "tu contacto de emergencia" : ""].filter(Boolean).join(" y ");
       return `<div class="card accent"><h2>Completa tu perfil</h2><p class="sub m0">Agrega ${what}. ${needBd ? esc(C.COACH) + " quiere felicitarte en tu día. " : ""}${needEm ? "Así sabemos a quién llamar si te pasa algo en clase. " : ""}Solo lo ve ${esc(C.COACH)}.</p><button class="btn" data-act="${needBd ? "goBd" : "goEm"}">Completar ahora</button></div>`; })()}
     <div class="card"><div class="row between"><div><p class="eyebrow">Próxima clase · ${R.fmtD(tm)} · ${R.HOURS}</p><h2>${R.clsName(tm)} · ${inL ? "tienes lugar" : inW ? "estás en espera" : (r.remote || []).includes(ME.id) ? "lo haces fuera 📹" : "no has reservado"}</h2></div><span class="pill ${inL ? "ok" : inW ? "warn" : "mute"}">${r.n}/${R.CUPO}</span></div>
-      ${coachLine(tm)}
+      ${coachLine(tm)}${placeLine(tm)}
       <p class="eyebrow m0">Quién viene</p>${whoHTML(r.list, r.guests)}
       ${(r.remote || []).includes(ME.id) ? `<p class="sub m0">Haz el workout donde estés y mándale tu video a ${esc(C.COACH)} por WhatsApp. Cuando lo vea, cuenta como si hubieras venido: mismos puntos y tu racha sigue. No ocupas lugar en la clase.</p><p class="deadline m0">⏰ Tienes hasta el <b>${vidDeadlineTxt(tm)}</b> para mandar tu video.</p>` : ""}
       ${bookBtn(tm)}</div>
@@ -579,7 +585,7 @@
       const r = bk(d), dt = R.parse(d), grace = !isCoach() && m && m.paid_until && d > m.paid_until && d <= ge, lock = !isCoach() && (!m || !ge || d > ge);
       return `<div class="day"><div class="date"><span>${R.DOW[dt.getDay()]}</span><b>${dt.getDate()}</b></div>
         <div class="grow"><div class="name">${R.clsName(d)} · ${R.HOURS}${coachOf(d) ? ` <span class="pill acc">con ${esc(coachOf(d))}</span>` : ""}${R.remoteOnly(d) ? ' <span class="pill acc">📹 Solo fuera</span>' : ""}${grace ? ' <span class="pill warn">Cortesía</span>' : lock ? ' <span class="pill bad">Requiere pago</span>' : ""}${!isCoach() && planOf(ME.id) === "basic" && R.isYoga(d) ? ` <span class="pill warn">+${mx(PLANS().pilates)}</span>` : ""}</div>
-        <div class="meta">${r.n}/${R.CUPO} lugares${r.wait.length ? " · " + r.wait.length + " en espera" : ""}${r.remote.length ? " · 📹 " + r.remote.length + " fuera" : ""}${r.remote.includes(ME.id) ? ' <span class="pill acc">Lo haces fuera</span>' : ""}</div>
+        ${placeOf(d) ? `<div class="meta">📍 ${esc(placeOf(d).place)}</div>` : ""}<div class="meta">${r.n}/${R.CUPO} lugares${r.wait.length ? " · " + r.wait.length + " en espera" : ""}${r.remote.length ? " · 📹 " + r.remote.length + " fuera" : ""}${r.remote.includes(ME.id) ? ' <span class="pill acc">Lo haces fuera</span>' : ""}</div>
         <div class="bar mt6"><i style="width:${Math.min(100, r.n / R.CUPO * 100)}%"></i></div>
         <details><summary>Quién viene (${r.n})</summary>${whoHTML(r.list, r.guests)}</details></div>${bookBtn(d, true)}</div>`;
     }).join("")}</div>
@@ -841,6 +847,14 @@
     ${bd.length ? `<div class="card"><h2>🎂 Cumpleaños esta semana</h2><ul class="plain">${bd.map(b => `<li>${av(b.user_id)}<div class="grow"><div class="name">${esc(nameOf(b.user_id))}</div><div class="meta">${b.day} ${R.MON[b.month - 1]} · cumple ${new Date().getFullYear() + (b.month - 1 < new Date().getMonth() ? 1 : 0) - b.year} · ${bdWhen(b.days)}</div></div><button class="btn ghost sm" data-act="copy" data-v="${esc("¡Feliz cumpleaños, " + first(b.user_id) + "! 🎂 Todo el " + C.CLUB + " te desea un día increíble.")}">Copiar felicitación</button></li>`).join("")}</ul></div>` : ""}
     <div class="seg">${opts.map(x => `<button data-act="cday" data-v="${x}" aria-pressed="${x === d}">${R.DOW[R.parse(x).getDay()]} ${R.parse(x).getDate()}</button>`).join("")}</div>
     <div><p class="eyebrow">${R.fmtD(d)} · ${R.HOURS} am</p><h1>${d === R.nextClass() ? "Próxima clase" : d < t ? "Clase pasada" : "Clase"} · ${R.clsName(d)}</h1></div>
+    ${D.places === null ? `<div class="card"><h2>📍 Lugar de esta clase</h2><p class="sub m0">Para indicar el lugar, ejecuta <b>23_lugar_clase.sql</b> en Supabase.</p></div>`
+      : (() => { const own = (D.places || []).find(x => x.class_date === d), cur = placeOf(d), used = [...new Set((D.places || []).map(x => x.place))];
+        return `<div class="card"><h2>📍 Lugar de esta clase</h2><form id="plForm" class="col" data-d="${d}">
+        <label>Lugar<input id="plN" maxlength="60" list="plList" placeholder="ej. Plaza, Colegio Alemán" value="${esc(cur ? cur.place : "")}"></label><datalist id="plList">${used.map(u => `<option value="${esc(u)}">`).join("")}</datalist>
+        <label>Link de Google Maps (opcional)<input id="plM" maxlength="300" inputmode="url" placeholder="https://maps.app.goo.gl/…" value="${esc(cur && cur.map_url || "")}"></label>
+        <label class="chk"><input type="checkbox" id="plS" ${!own || own.sticky ? "checked" : ""}> Desde este día, todas las clases aquí (hasta que pongas otro lugar)</label>
+        <button class="btn sm" type="submit">Guardar lugar</button></form>
+        <p class="sub m0">${cur ? `Los miembros ven: “📍 ${esc(cur.place)} · Cómo llegar”${own ? "" : " (lugar de una clase anterior)"}.` : "Aún no hay lugar: los miembros no ven ninguno."}${own ? ` <button class="btn ghost sm" data-act="plDel" data-d="${d}">Quitar para este día</button>` : ""}</p></div>`; })()}
     ${D.coaches === null ? `<div class="card"><h2>👋 Coach de esta clase</h2><p class="sub m0">Para indicar otro coach, ejecuta <b>10_coach_invitado.sql</b> en Supabase.</p></div>`
       : `<div class="card"><h2>👋 Coach de esta clase</h2><form id="ccForm" class="row" data-d="${d}"><input id="ccN" maxlength="40" placeholder="${esc(C.COACH)} (tú)" value="${esc(coachOf(d) || "")}" aria-label="Nombre del coach"><button class="btn sm" type="submit">Guardar</button></form>
       <p class="sub m0">${coachOf(d) ? `Los miembros ven: “Esta clase la da ${esc(coachOf(d))}”. Borra el nombre y guarda para volver a ser tú.` : "Si otra persona da la clase (ej. Lisa), escribe su nombre. Vacío = la das tú."}</p></div>`}
@@ -1144,6 +1158,7 @@
       case "missSent": { const o = missSent(); o[id] = T(); try { localStorage.setItem(MISS_KEY, JSON.stringify(o)); } catch (e) { } toast("Listo · si no reserva, vuelve a salir en una semana"); return render(); }
       case "guestDel": if (!sure("¿Quitar a este invitado de la clase?")) return; return act(() => api.deleteGuest(pid), "Invitado quitado");
       case "invClose": INV = null; try { history.replaceState(null, "", location.pathname); } catch (e) { } return render();
+      case "plDel": return act(() => api.setClassPlace(d, null), "Lugar quitado para este día");
       case "benchDone": return act(() => api.addBenchDone(v, d), "✓ Confirmado · te aviso otra vez en 4 meses");
       case "benchUse": { const w = D.wods.find(x => x.class_date === d), f = $("#wodForm"); if (!w || !f) return;
         const set = (k, v) => { const x = $("#" + k); if (x) x.value = v == null ? "" : v; };
@@ -1246,6 +1261,8 @@
       case "invForm": { const name = val("ivN").trim(), day = val("ivD"); if (!name) return toast("Escribe tu nombre", true);
         location.href = `https://wa.me/${C.PHONE_WA}?text=${encodeURIComponent(`Hola ${C.COACH} 👋 Soy ${name}. ${INV} me invitó a una clase gratis en el ${C.CLUB}. ¿Puedo ir el ${day}? 🌅`)}`; return; }
       case "addAttForm": { const uid = val("aaU"); if (!uid) return toast("Elige a quién agregar", true); return act(() => api.addAttendance(f.dataset.d, uid), first(uid) + " · llegó ✓ (puntos y racha)"); }
+      case "plForm": { const n = val("plN").trim(); if (!n) return toast("Escribe el lugar", true);
+        return act(() => api.setClassPlace(f.dataset.d, n, val("plM").trim(), $("#plS").checked), "📍 Lugar guardado" + ($("#plS").checked ? " desde el " + R.fmtD(f.dataset.d) : "")); }
       case "ccForm": { const n = val("ccN"); return act(() => api.setClassCoach(f.dataset.d, n && n.toLowerCase() !== C.COACH.toLowerCase() ? n : null), n ? "Coach guardado: " + n : "Coach: " + C.COACH); }
       case "wodForm": {
         const items = val("wI").split("\n").map(l => l.trim()).filter(Boolean).map(l => { const i = l.lastIndexOf(","); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l, ""]; });
@@ -1299,7 +1316,7 @@
 
   // App instalable / sin conexión
   // Actualización automática: si hay una versión nueva publicada, se recarga sola (una vez)
-  const APP_V = "69";
+  const APP_V = "70";
   async function checkVersion() {
     if (location.protocol !== "https:") return;
     try {

@@ -79,6 +79,11 @@ window.makeSupabaseApi = function (C) {
       if (on) ok(await sb.from("result_kudos").insert({ class_date: d, owner, user_id: uid }));
       else ok(await sb.from("result_kudos").delete().eq("class_date", d).eq("owner", owner).eq("user_id", uid));
     },
+    async classPlaces() { return ok(await sb.from("class_places").select("class_date,place,map_url,sticky").order("class_date")); },
+    async setClassPlace(d, place, mapUrl, sticky) {
+      if (!place) ok(await sb.from("class_places").delete().eq("class_date", d));
+      else ok(await sb.from("class_places").upsert({ class_date: d, place, map_url: mapUrl || null, sticky: !!sticky, updated_at: new Date().toISOString() }));
+    },
     async benchDone() { return ok(await sb.from("bench_done").select("bkey,done_on")); },
     async addBenchDone(bkey, done_on) { ok(await sb.from("bench_done").upsert({ bkey, done_on })); },
     async guests(from, to) { return ok(await sb.from("guests").select("*").gte("class_date", from).lte("class_date", to).order("created_at")); },
