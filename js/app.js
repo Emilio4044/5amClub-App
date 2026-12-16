@@ -9,7 +9,7 @@
   const ui = loadUI();
   function loadUI() {
     const d = { tab: "hoy", atab: "clase", side: "member", rk: "semana", com: "feed", acom: "mensajes", pf: "perfil", bm: "w", chat: null, cday: null, payOpen: null, login: { step: "login", email: "" } };
-    try { return Object.assign(d, JSON.parse(localStorage.getItem("5am-ui") || "{}"), { payOpen: null, pwOpen: null, login: d.login }); } catch (e) { return d; }
+    try { return Object.assign(d, JSON.parse(localStorage.getItem("5am-ui") || "{}"), { payOpen: null, pwOpen: null, evEdit: null, login: d.login }); } catch (e) { return d; }
   }
   // ---------- Tema (claro / oscuro / automático), guardado en este dispositivo ----------
   const getTheme = () => { try { return localStorage.getItem("5am-theme") || "auto"; } catch (e) { return "auto"; } };
@@ -983,7 +983,13 @@
       <label>Lugar (opcional)<input id="evP" maxlength="80"></label>
       <label>Descripción<textarea id="evX" rows="4" maxlength="600"></textarea></label>
       <button class="btn" type="submit">Publicar evento</button></form></div>
-    <div class="card"><h2>Eventos publicados</h2><ul class="plain">${all.map(e => `<li><div class="grow"><b>${esc(e.title)}</b><div class="meta">${R.fmt(e.date)}${e.time ? " · " + esc(e.time) + " h" : ""} · ${e.going.length} participan${e.going.length ? " (" + e.going.map(first).map(esc).join(", ") + ")" : ""}${e.date < t ? " · pasado" : ""}</div></div><button class="btn ghost sm" data-act="evDel" data-id="${e.id}">Borrar</button></li>`).join("") || '<li class="empty">Aún no hay eventos.</li>'}</ul></div>
+    <div class="card"><h2>Eventos publicados</h2><ul class="plain">${all.map(e => +ui.evEdit === e.id ? `<li><form id="evEditForm" class="col grow" data-id="${e.id}">
+      <label>Título<input name="t" maxlength="60" required value="${esc(e.title)}"></label>
+      <div class="grid2"><label>Fecha<input name="d" type="date" required value="${esc(e.date)}"></label><label>Hora<input name="h" type="time" value="${esc(e.time || "")}"></label></div>
+      <label>Lugar<input name="p" maxlength="80" value="${esc(e.place || "")}" placeholder="p. ej. Parque, dirección…"></label>
+      <label>Descripción<textarea name="x" rows="4" maxlength="600">${esc(e.descr || "")}</textarea></label>
+      <div class="row"><button class="btn" type="submit">Guardar cambios</button><button class="btn ghost" type="button" data-act="evEdit" data-id="">Cancelar</button></div></form></li>`
+      : `<li><div class="grow"><b>${esc(e.title)}</b><div class="meta">${R.fmt(e.date)}${e.time ? " · " + esc(e.time) + " h" : ""}${e.place ? " · 📍 " + esc(e.place) : " · sin lugar"} · ${e.going.length} participan${e.going.length ? " (" + e.going.map(first).map(esc).join(", ") + ")" : ""}${e.date < t ? " · pasado" : ""}</div></div><button class="btn ghost sm" data-act="evEdit" data-id="${e.id}">Editar</button><button class="btn ghost sm" data-act="evDel" data-id="${e.id}">Borrar</button></li>`).join("") || '<li class="empty">Aún no hay eventos.</li>'}</ul></div>
     <div class="card"><h2>Cumpleaños de tus miembros</h2><ul class="plain">${bd.map(b => `<li>${av(b.user_id)}<div class="grow"><div class="name">${esc(nameOf(b.user_id))}</div><div class="meta">${b.day} ${R.MON[b.month - 1]} · ${bdWhen(b.days)} · ${b.pub ? "visible para todos" : "solo tú lo ves"}</div></div></li>`).join("") || '<li class="empty">Aún nadie ha registrado su cumpleaños.</li>'}</ul></div>`;
   };
 
@@ -1163,6 +1169,7 @@
         set("wT", w.title); set("wTy", w.type); set("wSL", w.score_label || ""); set("wCp", w.cap || ""); set("wN", w.note || ""); set("wI", (w.items || []).map(i => i.filter(Boolean).join(", ")).join("\n"));
         const cb = $("#wB"); if (cb) cb.checked = true; saveDraft(f); f.scrollIntoView({ behavior: "smooth", block: "start" }); return toast("Copiado al formulario · revisa y guarda"); }
       case "evGo": return act(() => api.setGoing(pid, on), on ? "¡Anotado!" : "Participación cancelada");
+      case "evEdit": ui.evEdit = id || null; return render();
       case "evDel": if (!sure("¿Borrar este evento?")) return; return act(() => api.deleteEvent(pid), "Evento borrado");
       case "measDel": return act(() => api.deleteMeasurement(pid), "Medición borrada");
       case "approveTrial": {
@@ -1267,6 +1274,7 @@
         const vis = wodVisAt(f.dataset.d, val("wVis"));
         return act(async () => { await api.saveWod({ class_date: f.dataset.d, title: val("wT"), type: val("wTy"), cap: num("wCp"), note: val("wN"), items, visible_at: vis, score_label: val("wSL").trim() || null, benchmark: !!($("#wB") && $("#wB").checked) }); clearDraft("wod-" + f.dataset.d); }, vis && new Date(vis) > new Date() ? "Guardado · visible desde las " + val("wVis").replace(/^0/, "") : "Entrenamiento publicado");
       }
+      case "evEditForm": { const g = n => f.elements[n].value.trim(); return act(async () => { await api.updateEvent(+f.dataset.id, { title: g("t"), date: g("d"), time: g("h") || null, place: g("p") || null, descr: g("x") || null }); ui.evEdit = null; }, "Evento actualizado"); }
       case "evForm": return act(async () => { await api.saveEvent({ title: val("evT"), date: val("evD"), time: val("evH") || null, place: val("evP") || null, descr: val("evX") || null }); clearDraft("ev"); }, "Evento publicado");
       case "bodyForm": {
         const m = { date: val("bdD"), w: num("bdW"), f: num("bdF"), m: num("bdM"), c: num("bdC"), note: val("bdN") || null };
@@ -1314,7 +1322,7 @@
 
   // App instalable / sin conexión
   // Actualización automática: si hay una versión nueva publicada, se recarga sola (una vez)
-  const APP_V = "71";
+  const APP_V = "72";
   async function checkVersion() {
     if (location.protocol !== "https:") return;
     try {

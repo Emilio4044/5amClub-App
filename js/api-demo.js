@@ -194,6 +194,7 @@ window.makeDemoApi = function () {
 
     async events() { return clone(D().events.slice().sort((a, b) => a.date.localeCompare(b.date))); },
     async saveEvent(e) { D().events.push({ id: nid(), ...e, created_at: new Date().toISOString(), going: [] }); save(); },
+    async updateEvent(id, e) { const ev = D().events.find(x => x.id === id); if (ev) Object.assign(ev, e); D().events.sort((a, b) => a.date < b.date ? -1 : 1); save(); },
     async deleteEvent(id) { D().events = D().events.filter(e => e.id !== id); save(); },
     async setGoing(id, on) { const e = D().events.find(x => x.id === id); e.going = e.going.filter(u => u !== meId()); if (on) e.going.push(meId()); save(); },
 

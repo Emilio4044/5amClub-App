@@ -132,6 +132,7 @@ window.makeSupabaseApi = function (C) {
       return rows.map(e => ({ ...e, going: (e.event_going || []).map(g => g.user_id) }));
     },
     async saveEvent(e) { ok(await sb.from("events").insert(e)); },
+    async updateEvent(id, e) { ok(await sb.from("events").update(e).eq("id", id)); },
     async deleteEvent(id) { ok(await sb.from("events").delete().eq("id", id)); },
     async setGoing(id, on) {
       if (on) ok(await sb.from("event_going").insert({ event_id: id, user_id: uid }));
