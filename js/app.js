@@ -555,6 +555,10 @@
       <p class="eyebrow m0">Quién viene</p>${whoHTML(r.list, r.guests)}
       ${(r.remote || []).includes(ME.id) ? `<p class="sub m0">Haz el workout donde estés y mándale tu video a ${esc(C.COACH)} por WhatsApp. Cuando lo vea, cuenta como si hubieras venido: mismos puntos y tu racha sigue. No ocupas lugar en la clase.</p><p class="deadline m0">⏰ Tienes hasta el <b>${vidDeadlineTxt(tm)}</b> para mandar tu video.</p>` : ""}
       ${bookBtn(tm)}</div>
+    ${D.events.filter(e => e.date >= t && e.date <= R.add(t, 14)).slice(0, 2).map(e => { const going = e.going.includes(ME.id);
+      return `<div class="card"><div class="row between"><div><p class="eyebrow">⭐ Evento · ${e.date === t ? "Hoy" : R.fmtD(e.date)}${e.time ? " · " + esc(e.time) + " h" : ""}</p><h2>${esc(e.title)}</h2></div>${going ? '<span class="pill ok">Participas</span>' : ""}</div>
+      ${e.place ? `<p class="placeby m0">📍 <b>${esc(e.place)}</b></p>` : ""}
+      <div class="row"><button class="btn ${going ? "ghost" : ""} sm" data-act="evGo" data-id="${e.id}" data-on="${going ? 0 : 1}">${going ? "✓ Participas · Cancelar" : "Participar"}</button><button class="btn ghost sm" data-tab="eventos">Ver detalles</button></div></div>`; }).join("")}
     <div class="card"><div class="row between"><div><p class="eyebrow">${wd === t ? "Entrenamiento de hoy" : "Entrenamiento · " + R.fmtD(wd)}</p><h2>${esc(w && w.title || "Pronto se publica el entrenamiento")}</h2></div>${w && w.benchmark ? '<span class="pill acc">⭐ Benchmark</span>' : ""}</div>${coachOf(wd) && wd !== tm ? coachLine(wd) : ""}
       ${w ? `${wodBody(w)}${scoreHint(w)}` : ""}</div>
     ${showRes ? `<div class="card"><h2>${mine ? "Tu resultado de hoy" : "Registra lo que hiciste"}</h2>
@@ -1322,7 +1326,7 @@
 
   // App instalable / sin conexión
   // Actualización automática: si hay una versión nueva publicada, se recarga sola (una vez)
-  const APP_V = "72";
+  const APP_V = "73";
   async function checkVersion() {
     if (location.protocol !== "https:") return;
     try {
