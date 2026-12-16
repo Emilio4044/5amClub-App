@@ -1299,7 +1299,7 @@
 
   // App instalable / sin conexión
   // Actualización automática: si hay una versión nueva publicada, se recarga sola (una vez)
-  const APP_V = "68";
+  const APP_V = "69";
   async function checkVersion() {
     if (location.protocol !== "https:") return;
     try {

@@ -17,11 +17,11 @@
   R.monthStart = (s = R.today()) => s.slice(0, 8) + "01";
   R.weekStart = s => { const d = R.parse(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return R.iso(d); };
 
-  // Días especiales (cambiar también en Supabase: is_pack_class en 15_dias_especiales.sql, is_class_day en 18_yoga_enero.sql)
-  R.EXTRA = ["2026-12-22"];   // clase extra (martes 22 dic, en lugar del viernes 25)
-  R.OFF = ["2026-12-25", "2027-01-02"];  // sin clase (Navidad; sábado 2 ene: el pilates/yoga de enero es el 9)
+  // Días especiales (cambiar también en Supabase: is_pack_class en 22_fin_de_ano.sql, is_class_day en 18_yoga_enero.sql)
+  R.EXTRA = ["2026-12-22", "2026-12-29"];   // clase extra (mar 22 dic en lugar del vie 25; mar 29 dic en lugar del vie 1 ene)
+  R.OFF = ["2026-12-25", "2027-01-01", "2027-01-02"];  // sin clase (Navidad; Año Nuevo; sábado 2 ene: el pilates/yoga de enero es el 9)
   R.YOGA = ["2027-01-09"];    // yoga en lugar del primer sábado (sábado 9 ene)
-  R.REMOTE_ONLY = ["2026-12-28", "2026-12-30", "2027-01-01"];  // sin clase presencial: solo “Lo hago fuera” (19_solo_fuera.sql)
+  R.REMOTE_ONLY = [];  // días sin clase presencial, solo “Lo hago fuera” (is_remote_only en Supabase, 22_fin_de_ano.sql)
   R.remoteOnly = s => R.REMOTE_ONLY.includes(s);
   R.isPack = s => !R.OFF.includes(s) && (R.EXTRA.includes(s) || [1, 3, 5].includes(R.parse(s).getDay()));
   R.isYoga = s => { const d = R.parse(s); return R.YOGA.includes(s) || (!R.OFF.includes(s) && d.getDay() === 6 && d.getDate() <= 7); };
