@@ -278,3 +278,28 @@ ul.plain li .grow .name{overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){.confetti span{animation:none;top:6px}}
 .card.bdayo{border:2px dashed var(--accent)}
 .placeby a{font-weight:700}
+/* Carta responsiva */
+.legal h3{font-size:1em;margin:10px 0 4px}
+.legal p{font-size:.92em;line-height:1.45;margin-bottom:6px}
+.qrow{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0;flex-wrap:wrap}
+.yn{display:flex;gap:14px}
+.yn label{display:flex;align-items:center;gap:6px;font-weight:700}
+.yn input{width:22px;height:22px;margin:0}
+.sigbox{display:flex;flex-direction:column;gap:8px}
+#sigPad{width:100%;height:auto;aspect-ratio:3/1;background:#fff;border:2px dashed var(--line);border-radius:12px;touch-action:none}
+.sigshow img{width:100%;max-width:420px;background:#fff;border:1px solid var(--line);border-radius:8px}
+.cartadoc h2{font-size:1.1em;margin:8px 0 0}
+.cartadoc table.kv{width:100%;border-collapse:collapse;font-size:.95em}
+.cartadoc table.kv th{text-align:left;font-weight:600;padding:5px 8px 5px 0;width:42%;vertical-align:top;color:var(--muted,inherit)}
+.cartadoc table.kv td{padding:5px 0;border-bottom:1px solid var(--line)}
+.cartadoc .qa li{gap:10px}
+.cartadoc .qa b.yes{color:var(--bad)}
+.warnbox{background:var(--warn-soft);border:1px solid var(--warn);border-radius:10px;padding:8px 10px}
+.legaltext .legal p{font-size:.85em}
+.cartaline{gap:8px;padding-top:4px}
+@media print{
+  body{background:#fff!important;color:#000!important}
+  header,nav,#hdr,#tabs,#demo,.toast,.noprint,.shareov{display:none!important}
+  .cartadoc{border:none!important;padding:0!important;box-shadow:none!important;color:#000}
+  .cartadoc *{color:#000!important}
+}

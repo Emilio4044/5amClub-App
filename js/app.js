@@ -24,7 +24,7 @@
   applyTheme(getTheme());
   const themeBox = () => `<div class="themebox"><p class="eyebrow m0">Colores de la app</p><div class="seg">${[["light", "☀️ Claro"], ["dark", "🌙 Oscuro"], ["auto", "Automático"]].map(([k, l]) => `<button data-act="theme" data-v="${k}" aria-pressed="${getTheme() === k}">${l}</button>`).join("")}</div>
       <p class="meta m0">Automático usa el modo de tu celular. Se guarda en este celular.</p></div>`;
-  const saveUI = () => { try { const { login, payOpen, ...rest } = ui; localStorage.setItem("5am-ui", JSON.stringify(rest)); } catch (e) { } };
+  const saveUI = () => { try { const { login, payOpen, cartaFull, cartaNew, ...rest } = ui; localStorage.setItem("5am-ui", JSON.stringify(rest)); } catch (e) { } };
 
   // ---------- Utilidades ----------
   const $ = s => document.querySelector(s);
@@ -94,10 +94,11 @@
       api.kudos(R.add(t, -31), R.add(t, 1)).catch(e => { console.warn(e); return null; }),
       api.guests(R.add(t, -120), R.add(t, 45)).catch(e => { console.warn(e); return null; }),
       coach ? api.benchDone().catch(e => { console.warn(e); return null; }) : Promise.resolve([]),
-      api.classPlaces().catch(e => { console.warn(e); return null; })
+      api.classPlaces().catch(e => { console.warn(e); return null; }),
+      api.waivers().catch(e => { console.warn(e); return null; })
     ]);
-    const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch, coaches, kudos, guests, bdone, places] = q;
-    D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch, coaches, kudos, guests, bdone, places };
+    const [profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch, coaches, kudos, guests, bdone, places, waivers] = q;
+    D = { profiles, memberships, bookings, mine, wods, results, posts, questions, messages, events, settings, clubBd, meas, myBd, allBd, emergency, myRes, watch, coaches, kudos, guests, bdone, places, waivers };
     const me = profiles.find(p => p.id === ME.id); if (me) ME = me;
   }
 
@@ -522,6 +523,93 @@
       + others.map(b => `<div class="card bdayo"><div class="row">${av(b.user_id)}<div class="grow"><h2 class="m0">🎂 Hoy cumple ${esc(nameOf(b.user_id))}</h2><p class="sub m0">¡Mándale una felicitación!</p></div></div>
         <button class="btn" data-act="bdWish" data-id="${b.user_id}">🎉 Felicitar en el muro</button></div>`).join("");
   }
+  // =====================================================================
+  //  Carta responsiva y declaración de salud
+  // =====================================================================
+  const CA = () => window.CARTA || null;
+  const waiverOf = id => (D.waivers || []).filter(w => w.user_id === id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0] || null;
+  const waiverUntil = w => R.add(R.iso(new Date(w.created_at)), 365);
+  const waiverOk = id => { const w = waiverOf(id), c = CA(); return !!w && !!c && w.version === c.VERSION && waiverUntil(w) > T(); };
+  const WV_KEY = "5am-wv-seen";
+  const wvSeen = () => { try { return localStorage.getItem(WV_KEY) || ""; } catch (e) { return ""; } };
+  const newWaivers = () => !isCoach() || !D || !D.waivers ? [] : D.waivers.filter(w => w.created_at > wvSeen() && prof(w.user_id).role === "member");
+  const fmtTs = ts => { const x = new Date(ts); return R.fmtD(R.iso(x)) + " " + String(x.getHours()).padStart(2, "0") + ":" + String(x.getMinutes()).padStart(2, "0"); };
+  const privLines = () => `<p class="m0"><b>Responsable:</b> Emilio Campos Carrazana, ${esc(C.CLUB)}.</p>
+    <p class="m0"><b>Domicilio:</b> ${esc(C.PRIV_DOMICILIO || "Guadalajara, Jalisco")}.</p>
+    <p class="m0"><b>Contacto para privacidad y derechos ARCO:</b> ${esc(C.PRIV_CONTACTO || ("WhatsApp " + (C.PHONE || "")))}.</p>
+    <p class="m0"><b>Aviso de privacidad integral disponible en:</b> ${esc(C.PRIV_AVISO || ("solicítalo a " + C.COACH))}.</p>`;
+  const legal = (t, ps) => `<div class="legal"><h3>${esc(t)}</h3>${ps.map(p => `<p class="m0">${esc(p)}</p>`).join("")}</div>`;
+  function cartaForm() {
+    const c = CA(), em = emOf(ME.id) || {}, bd = D.myBd && D.myBd.bday || "";
+    const yn = i => `<div class="qrow"><span class="grow">${i + 1}. ${esc(c.QUESTIONS[i])}</span><span class="yn"><label><input type="radio" name="q${i}" value="1" required> Sí</label><label><input type="radio" name="q${i}" value="0"> No</label></span></div>`;
+    return `<div><h1>📝 ${esc(c.TITLE)}</h1><p class="sub">${esc(c.SUB)}</p></div>
+    <form id="cartaForm" class="col" data-draft="carta">
+      <div class="card"><p class="m0">${esc(c.INTRO)}</p></div>
+      <div class="card"><h2>1. Datos del participante</h2>
+        <label>Nombre completo<input id="cfN" required maxlength="80" value="${esc(ME.name || "")}"></label>
+        <label>Fecha de nacimiento<input id="cfB" type="date" required value="${esc(bd)}" max="${T()}"></label>
+        <label>Teléfono<input id="cfT" required maxlength="20" inputmode="tel" value="${esc(ME.phone || "")}"></label>
+        <label>Correo electrónico<input id="cfE" type="email" maxlength="80" value="${esc((SES && SES.email && !/@demo$/.test(SES.email)) ? SES.email : "")}"></label>
+        <label>Contacto de emergencia / parentesco<input id="cfC" required maxlength="80" placeholder="ej. María López (mamá)" value="${esc(em.name || "")}"></label>
+        <label>Teléfono de emergencia<input id="cfCT" required maxlength="20" inputmode="tel" value="${esc(em.phone || "")}"></label>
+        <label>Alergias, condiciones médicas y medicamentos<textarea id="cfA" rows="2" maxlength="400" placeholder="Si no tienes, escribe “Ninguna”" required></textarea></label>
+        <label>Seguro médico (opcional)<input id="cfS" maxlength="80"></label></div>
+      <div class="card"><h2>2. Declaración de salud</h2><p class="m0">${esc(c.HEALTH_INTRO)}</p>${c.QUESTIONS.map((_, i) => yn(i)).join("")}
+        <p class="sub m0">${esc(c.HEALTH_NOTE)}</p>
+        <label>Observaciones (obligatorio si respondiste «Sí»)<textarea id="cfO" rows="2" maxlength="600"></textarea></label></div>
+      <div class="card">${c.SECTIONS.map(([t, ps]) => legal(t, ps)).join("")}</div>
+      <div class="card"><h2>${esc(c.PRIVACY_TITLE)}</h2>${privLines()}<p class="m0">${esc(c.PRIVACY)}</p>
+        <label class="chk"><input type="checkbox" id="cfP" required> ${esc(c.PRIVACY_OK)}</label></div>
+      <div class="card"><h2>${esc(c.IMAGE_TITLE)}</h2>
+        <div class="yn col"><label><input type="radio" name="img" value="1" required> <b>Autorizo</b></label><label><input type="radio" name="img" value="0"> <b>No autorizo</b></label></div>
+        <p class="sub m0">${esc(c.IMAGE)}</p></div>
+      <div class="card"><h2>${esc(c.MINOR_TITLE)}</h2><p class="sub m0">${esc(c.MINOR)}</p>
+        <label class="chk"><input type="checkbox" id="cfMin"> El participante es menor de 18 años (firma su madre, padre o tutor)</label>
+        <label>Nombre de madre, padre o tutor<input id="cfTN" maxlength="80"></label>
+        <label>Parentesco / documento de representación<input id="cfTP" maxlength="80"></label></div>
+      <div class="card">${legal(c.LAW_TITLE, [c.LAW])}${legal(c.FINAL_TITLE, [c.FINAL])}
+        <label>Lugar<input id="cfL" required maxlength="60" value="Guadalajara, Jalisco"></label>
+        <p class="m0"><b>Fecha:</b> ${R.fmtD(T())} ${T().slice(0, 4)}</p>
+        <div class="sigbox"><p class="m0"><b>Firma</b> del participante (o de su tutor si es menor) · firma con el dedo</p><canvas id="sigPad" width="900" height="300" aria-label="Espacio para firmar"></canvas><button type="button" class="btn ghost sm" data-act="sigClear">Borrar firma</button></div>
+        <label class="chk"><input type="checkbox" id="cfF" required> He leído y comprendido íntegramente esta carta y la firmo libremente.</label>
+        <button class="btn" type="submit">✍️ Firmar y enviar a ${esc(C.COACH)}</button>
+        <p class="sub m0">Al enviarla se guarda con fecha y hora. ${esc(C.COACH)} recibe la confirmación y tú puedes ver o imprimir tu copia cuando quieras.</p></div>
+    </form>`;
+  }
+  function cartaDoc(w) {
+    const c = CA() || {}, d = w.data || {}, Q = c.QUESTIONS || [], ans = d.answers || [];
+    const row = (k, v) => `<tr><th>${esc(k)}</th><td>${esc(v || "—")}</td></tr>`;
+    return `<div class="row between noprint"><button class="btn ghost sm" data-act="cartaClose">← Volver</button><button class="btn sm" data-act="cartaPrint">🖨️ Imprimir / guardar PDF</button></div>
+    <div class="card cartadoc"><h1>${esc(c.TITLE || "Carta responsiva")}</h1><p class="sub m0">${esc(c.SUB || "")}</p>
+      <p class="m0"><b>Firmada el ${fmtTs(w.created_at)}</b> · versión ${esc(w.version)} · vigente hasta el ${R.fmtD(waiverUntil(w))} ${waiverUntil(w).slice(0, 4)}</p>
+      ${w.has_yes ? `<p class="warnbox m0">⚠️ Respondió «Sí» en la declaración de salud. Revisa las observaciones.</p>` : ""}
+      <h2>1. Datos del participante</h2><table class="kv">${row("Nombre completo", d.name)}${row("Fecha de nacimiento", d.birth)}${row("Teléfono", d.phone)}${row("Correo", d.email)}${row("Contacto de emergencia", d.em_contact)}${row("Teléfono de emergencia", d.em_phone)}${row("Alergias, condiciones y medicamentos", d.allergies)}${row("Seguro médico", d.insurance)}</table>
+      <h2>2. Declaración de salud</h2><ul class="plain qa">${Q.map((q, i) => `<li><span class="grow">${i + 1}. ${esc(q)}</span><b class="${ans[i] ? "yes" : ""}">${ans[i] ? "Sí" : "No"}</b></li>`).join("")}</ul>
+      <p class="m0"><b>Observaciones:</b> ${esc(d.obs || "—")}</p>
+      <div class="legaltext">${(c.SECTIONS || []).map(([t, ps]) => legal(t, ps)).join("")}</div>
+      <h2>${esc(c.PRIVACY_TITLE || "9.")}</h2>${privLines()}<p class="m0">✅ ${esc(c.PRIVACY_OK || "")}</p>
+      <h2>${esc(c.IMAGE_TITLE || "10.")}</h2><p class="m0">${w.image_ok ? "✅ <b>Autorizo</b>" : "❌ <b>No autorizo</b>"} ${esc(c.IMAGE || "")}</p>
+      <h2>${esc(c.MINOR_TITLE || "11.")}</h2><p class="m0">${d.minor ? `Participante menor de edad. Firma: <b>${esc(d.tutor_name)}</b> (${esc(d.tutor_rel)}).` : "No aplica (participante mayor de edad)."}</p>
+      <div class="legaltext">${legal(c.LAW_TITLE || "12.", [c.LAW || ""])}${legal(c.FINAL_TITLE || "13.", [c.FINAL || ""])}</div>
+      <div class="sigshow"><img src="${esc(w.signature || "")}" alt="Firma"><p class="m0"><b>${esc(w.signed_name)}</b>${d.minor ? " (madre, padre o tutor)" : ""} · ${esc(d.place || "")} · ${fmtTs(w.created_at)}</p></div></div>`;
+  }
+  M.carta = () => {
+    if (D.waivers === null || !CA()) return `<div class="card"><h2>📝 Carta responsiva</h2><p class="sub m0">Pronto podrás llenarla aquí. (Falta ejecutar 24_carta_responsiva.sql en Supabase.)</p></div>`;
+    const w = waiverOf(ME.id);
+    if (!w || ui.cartaNew || !waiverOk(ME.id)) return (w && !waiverOk(ME.id) ? `<div class="card accent"><p class="m0">Tu carta anterior ${w.version !== CA().VERSION ? "es de una versión anterior" : "venció el " + R.fmtD(waiverUntil(w))}. Por favor fírmala de nuevo.</p></div>` : "") + cartaForm();
+    return `<div><h1>📝 Carta responsiva</h1></div><div class="card"><p class="m0">✅ <b>Firmada el ${fmtTs(w.created_at)}</b> · vigente hasta el ${R.fmtD(waiverUntil(w))} ${waiverUntil(w).slice(0, 4)}</p>
+      <div class="row wrap"><button class="btn" data-act="cartaView" data-id="${w.id}">Ver mi carta</button><button class="btn ghost" data-act="cartaNew">Actualizar (cambió mi salud)</button></div>
+      <p class="sub m0">Si cambia tu estado de salud, actualízala antes de tu siguiente clase.</p></div>`;
+  };
+  function initSig() {
+    const c = document.getElementById("sigPad"); if (!c || c.dataset.init) return; c.dataset.init = "1";
+    const g = c.getContext("2d"); const clear = () => { g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); c.dataset.ink = ""; };
+    clear(); c._clear = clear; g.lineWidth = 4; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#111";
+    let on = false; const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+    c.addEventListener("pointerdown", e => { on = true; c.setPointerCapture(e.pointerId); const [x, y] = pt(e); g.beginPath(); g.moveTo(x, y); g.lineTo(x + .1, y + .1); g.stroke(); c.dataset.ink = "1"; e.preventDefault(); });
+    c.addEventListener("pointermove", e => { if (!on) return; const [x, y] = pt(e); g.lineTo(x, y); g.stroke(); e.preventDefault(); });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(ev => c.addEventListener(ev, () => { on = false; }));
+  }
   M.hoy = () => {
     const t = T(), tm = R.nextClass(), r = bk(tm), inL = r.list.includes(ME.id), inW = r.wait.includes(ME.id);
     const wd = R.isClass(t) && wodOf(t) ? t : tm, w = wodOf(wd), st = streakOf(ME.id), gm = clubMonth(), goal = (D.settings && D.settings.goal) || 120;
@@ -536,6 +624,7 @@
     const wk = myCheckins().filter(d => d >= R.weekStart(t)).length;
     return `<div><p class="eyebrow">${R.DOW[R.parse(t).getDay()]} ${R.fmt(t)}</p><h1>Buenos días, ${esc(nickOf(ME.id) || (ME.name || "").split(" ")[0])}</h1></div>
     ${bdayCards(t)}
+    ${!isCoach() && D.waivers !== null && CA() && !waiverOk(ME.id) ? `<div class="card accent"><h2>📝 Firma tu carta responsiva</h2><p class="m0">${waiverOf(ME.id) ? "Tu carta responsiva venció o cambió: por favor fírmala de nuevo." : "Antes de entrenar necesitamos tu declaración de salud y carta responsiva. Toma unos 3 minutos y la firmas aquí mismo con el dedo."}</p><button class="btn" data-act="goCarta">📝 Llenar y firmar</button></div>` : ""}
     ${(() => { const N = newPosts(); if (!N.length) return ""; const c = N.filter(p => prof(p.user_id).role === "coach").sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
       if (c) return `<div class="card accent tap" data-act="goFeed"><h2>📢 ${esc(nameOf(c.user_id))} publicó en el muro</h2><p class="m0 clamp3">${esc(c.text || "📷 Foto")}</p><div class="row between"><span class="meta">${R.ago(c.created_at)}${N.length > 1 ? " · " + plural(N.length, "publicación nueva", "publicaciones nuevas") : ""}</span><button class="btn sm" data-act="goFeed">Ver en el muro</button></div></div>`;
       return `<div class="card tap" data-act="goFeed"><div class="row between"><span>💬 ${plural(N.length, "publicación nueva", "publicaciones nuevas")} en el muro</span><button class="btn ghost sm" data-act="goFeed">Ver</button></div></div>`; })()}
@@ -743,6 +832,9 @@
       return `<div class="card"><h2>🎟️ Invita a un amigo</h2>${u.length ? `<p class="m0">Ya usaste tu invitación de ${mn}: <b>${esc(u[0].name)}</b> (${R.fmtD(u[0].class_date)}). En ${nm} tienes otra. 🙌</p>`
         : `<p class="m0">Cada mes tienes <b>1 clase gratis</b> para un amigo o amiga. Mándale tu invitación: ve la info del club y le pide su lugar a ${esc(C.COACH)}.</p>
         <div class="row wrap"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(invText())}" target="_blank" rel="noopener">📲 Mandar por WhatsApp</a><button class="btn ghost" data-act="copy" data-v="${esc(invText())}">Copiar invitación</button></div>`}</div>`; })()}
+    ${isCoach() || D.waivers === null || !CA() ? "" : (() => { const w = waiverOf(ME.id), ok = waiverOk(ME.id);
+      return `<div class="card"><div class="row between"><h2>📝 Carta responsiva</h2><span class="pill ${ok ? "ok" : "bad"}">${ok ? "Firmada" : "Falta firmar"}</span></div>
+        <p class="sub m0">${ok ? "Vigente hasta el " + R.fmtD(waiverUntil(w)) + " " + waiverUntil(w).slice(0, 4) + "." : "Declaración de salud y carta responsiva: necesaria para entrenar."}</p><button class="btn ${ok ? "ghost" : ""}" data-act="goCarta">${ok ? "Ver mi carta" : "📝 Llenar y firmar"}</button></div>`; })()}
     <div class="card"><div class="row between"><h2>Logros</h2><span class="meta">${badges.filter(x => x[1]).length} de ${badges.length}</span></div><div class="badges">${badges.map(([n, ok]) => `<span class="pill ${ok ? "acc" : "mute"}">${ok ? "✓ " : ""}${n}</span>`).join("")}</div></div>
     <div class="card"><h2>Mis datos</h2><form id="meForm" class="col">
       <label>Nombre<input id="meN" value="${esc(ME.name)}" maxlength="60" required></label>
@@ -768,7 +860,7 @@
     ${themeBox()}`;
   };
   M.perfil = () => `<div class="seg"><button data-act="pf" data-v="perfil" aria-pressed="${!["progreso", "historial", "pagos"].includes(ui.pf)}">Mi perfil</button><button data-act="pf" data-v="historial" aria-pressed="${ui.pf === "historial"}">Mis workouts</button><button data-act="pf" data-v="progreso" aria-pressed="${ui.pf === "progreso"}">Mi progreso</button><button data-act="pf" data-v="pagos" aria-pressed="${ui.pf === "pagos"}">${paySoon() ? "🔴 " : ""}Pagos</button></div>
-    ${ui.pf === "progreso" ? M.progreso() : ui.pf === "historial" ? M.historial() : ui.pf === "pagos" ? M.pagos() : M.perfilMain()}`;
+    ${ui.pf === "progreso" ? M.progreso() : ui.pf === "historial" ? M.historial() : ui.pf === "pagos" ? M.pagos() : ui.pf === "carta" ? M.carta() : M.perfilMain()}`;
   // Planes y precios (se ven en Perfil → Pagos)
   const PLANS = () => { const P = C.PRICES || {}; return { all: P.all || +C.PAY_PRICE || 1200, basic: P.basic || 950, pilates: P.pilates || 150, single: P.single || 150 }; };
   const mx = n => "$" + Number(n).toLocaleString("es-MX");
@@ -841,7 +933,10 @@
     const gs = r.guests, gOk = D.guests !== null;
     const benchOk = b => D.bdone === null || !(b.due || b.pending) ? "" : `<button class="btn sm" data-act="benchDone" data-v="${esc(b.key)}" data-d="${b.pending || (d <= t ? d : t)}">✓ Ya lo repetimos</button>`;
     const benchUse = b => `<button class="btn ghost sm" data-act="benchUse" data-d="${b.w.class_date}">Usar el ${R.fmtD(d).replace(/^\S+ /, "")}</button>`;
+    const NW = newWaivers(), missW = D.waivers === null ? [] : members().filter(m => !waiverOk(m.id));
     return `${vidTodoCard()}
+    ${NW.length ? `<div class="card accent"><h2>📝 ${NW.length === 1 ? "Nueva carta responsiva firmada" : NW.length + " cartas responsivas nuevas"}</h2><ul class="plain">${NW.map(w => `<li class="wrap">${av(w.user_id)}<div class="grow"><div class="name">${esc(nameOf(w.user_id))}</div><div class="meta">${fmtTs(w.created_at)}${w.has_yes ? ' · <span class="pill warn">⚠️ Respondió «Sí» en salud</span>' : ""}${w.image_ok ? "" : " · sin permiso de imagen"}</div></div><button class="btn ghost sm" data-act="cartaView" data-id="${w.id}">Ver</button></li>`).join("")}</ul>
+      <div class="row between wrap"><span class="meta">${missW.length ? "Faltan " + plural(missW.length, "miembro", "miembros") + " por firmar (ver en Miembros)" : "✓ Todos tus miembros ya firmaron"}</span><button class="btn sm" data-act="wvSeen">Listo ✓</button></div></div>` : ""}
     ${due.length ? `<div class="card accent"><h2>⏱️ Toca repetir ${due.length === 1 ? "un benchmark" : due.length + " benchmarks"}</h2><ul class="plain">${due.map(b => `<li class="wrap"><div class="grow"><div class="name">⭐ ${esc(b.w.title)}</div><div class="meta">Última vez: ${R.fmtD(b.last)} · hace ${plural(monthsAgo(b.last), "mes", "meses")}${b.pending ? ` · ¿lo repitieron el ${R.fmtD(b.pending)}?` : ""}</div></div><div class="row">${benchUse(b)}${benchOk(b)}</div></li>`).join("")}</ul>
       <p class="sub m0">Ya pasaron 4 meses: puedes repetirlo para ver cómo han mejorado tus miembros. Este aviso sigue aquí hasta que toques <b>“✓ Ya lo repetimos”</b>. “Usar” copia el workout al formulario de abajo.</p>${D.bdone === null ? '<p class="sub m0">Para confirmar ejecuta <b>21_benchmark_hecho.sql</b> en Supabase.</p>' : ""}</div>` : ""}
     ${miss.length ? `<div class="card miss"><h2>💛 Hace una semana que no vienen</h2><p class="sub m0">No reservaron en las últimas 3 clases (ni lugar ni video) y no tienen nada reservado. Un mensaje tuyo hace la diferencia.</p>
@@ -863,7 +958,7 @@
     <div class="kpis"><div class="kpi"><p class="eyebrow">Confirmados</p><span class="big">${r.n}/${R.CUPO}</span>${gs.length ? `<span class="meta">incl. ${plural(gs.length, "invitado", "invitados")}</span>` : ""}</div><div class="kpi"><p class="eyebrow">En espera</p><span class="big">${r.wait.length}</span></div></div>
     <div class="card"><div class="row between"><h2>Pasar lista</h2><span class="meta">${came} llegaron</span></div>
       <ul class="plain">${r.rows.filter(b => b.status === "booked" || b.status === "remote").sort((a, b) => (a.status === "remote") - (b.status === "remote")).map(b => { const ps = payOf(b.user_id);
-        return `<li class="wrap${b.status === "remote" ? " rem" : ""}">${av(b.user_id)}<div class="grow"><div class="name">${esc(nameOf(b.user_id))}</div><div class="meta"><span class="pill ${ps.k}">${ps.l}</span>${b.status === "remote" ? ' <span class="pill acc">📹 Fuera · video</span>' : ""}</div></div>
+        return `<li class="wrap${b.status === "remote" ? " rem" : ""}">${av(b.user_id)}<div class="grow"><div class="name">${esc(nameOf(b.user_id))}</div><div class="meta"><span class="pill ${ps.k}">${ps.l}</span>${D.waivers === null ? "" : !waiverOk(b.user_id) ? ' <span class="pill bad">Sin carta</span>' : waiverOf(b.user_id).has_yes ? ' <span class="pill warn">⚠️ Salud</span>' : ""}${b.status === "remote" ? ' <span class="pill acc">📹 Fuera · video</span>' : ""}</div></div>
         <div class="row"><button class="btn sm ${b.checked_in === true ? "" : "ghost"}" data-act="ci" data-id="${b.user_id}" data-v="1" aria-pressed="${b.checked_in === true}">${b.status === "remote" ? "Video ✓" : "Llegó"}</button><button class="btn sm ghost ${b.checked_in === false ? "badbtn" : ""}" data-act="ci" data-id="${b.user_id}" data-v="0" aria-pressed="${b.checked_in === false}">${b.status === "remote" ? "Sin video" : "No llegó"}</button></div></li>`; }).join("") || '<li class="empty">Nadie ha reservado.</li>'}</ul>
       ${d <= t ? (() => { const inList = new Set(r.rows.filter(b => b.status === "booked" || b.status === "remote").map(b => b.user_id)), L = members().filter(m => !inList.has(m.id)).sort((a, b) => nameOf(a.id).localeCompare(nameOf(b.id)));
         return L.length ? `<form id="addAttForm" class="row" data-d="${d}"><select id="aaU" aria-label="Miembro"><option value="">＋ Vino sin reservar…</option>${L.map(m => `<option value="${m.id}">${esc(fullName(m))}</option>`).join("")}</select><button class="btn sm" type="submit">Llegó</button></form>` : ""; })() : ""}
@@ -941,6 +1036,10 @@
       <label>Celular<input name="t" maxlength="20" inputmode="tel" value="${esc(e.phone || "")}" placeholder="33 0000 0000"></label></div>
       <div class="row end"><button class="btn ghost sm" type="button" data-act="emOpen" data-id="${id}">Cancelar</button><button class="btn sm" type="submit">Guardar</button></div></form>`; };
 
+  const cartaLine = id => { if (D.waivers === null) return ""; const w = waiverOf(id), ok = waiverOk(id), ph = String(prof(id).phone || "").replace(/\D/g, "").slice(-10);
+    const wa = `https://wa.me/${ph ? "52" + ph : ""}?text=${encodeURIComponent(`Hola ${first(id)} 👋 Por favor llena y firma tu carta responsiva en la app del ${C.CLUB} (Perfil → Carta responsiva). Solo toma 3 minutos. ¡Gracias! 🙏`)}`;
+    return `<div class="full row between wrap cartaline"><span>📝 ${ok ? `Carta firmada ${R.fmtD(R.iso(new Date(w.created_at)))}${w.has_yes ? ' · <span class="pill warn">⚠️ Sí en salud</span>' : ""}` : w ? '<span class="pill bad">Carta vencida</span>' : '<span class="pill bad">Sin carta responsiva</span>'}</span>
+      ${w ? `<button class="btn ghost sm" data-act="cartaView" data-id="${w.id}">Ver carta</button>` : ""}${ok ? "" : `<a class="btn ghost sm" href="${esc(wa)}" target="_blank" rel="noopener">Recordar por WhatsApp</a>`}</div>`; };
   A.miembros = () => {
     const L = members(), t = T(), from = R.add(t, -31), goal = (D.settings && D.settings.goal) || 120;
     const days = R.classDays(from, t).filter(d => d < R.nextClass()).reverse();
@@ -948,12 +1047,12 @@
     const monthCls = id => D.bookings.filter(b => b.user_id === id && b.checked_in === true && b.class_date >= R.monthStart()).length;
     const tot = days.reduce((n, d) => n + bk(d).list.length, 0);
     return `<div><h1>Miembros</h1><p class="sub">${R.MONTHS[new Date().getMonth()]} ${new Date().getFullYear()}</p></div>
-    <div class="kpis"><div class="kpi"><p class="eyebrow">Miembros</p><span class="big">${L.length}/20</span><span class="meta">meta del club</span></div><div class="kpi"><p class="eyebrow">Al corriente</p><span class="big">${paid}/${L.length}</span></div>
+    <div class="kpis"><div class="kpi"><p class="eyebrow">Miembros</p><span class="big">${L.length}/20</span><span class="meta">meta del club</span></div><div class="kpi"><p class="eyebrow">Al corriente</p><span class="big">${paid}/${L.length}</span></div>${D.waivers === null ? "" : `<div class="kpi"><p class="eyebrow">Cartas firmadas</p><span class="big">${L.filter(m => waiverOk(m.id)).length}/${L.length}</span></div>`}
       <div class="kpi"><p class="eyebrow">Asistencias</p><span class="big">${clubMonth()}</span><span class="meta">este mes · meta ${goal}</span></div><div class="kpi"><p class="eyebrow">Promedio</p><span class="big">${days.length ? (tot / days.length).toFixed(1) : "—"}</span><span class="meta">reservas por clase</span></div></div>
     <div class="card"><ul class="plain">${L.map(m => { const ps = payOf(m.id), st = streakOf(m.id), mc = monthCls(m.id), risk = st.n === 0 && mc < 4;
       return `<li class="wrap">${av(m.id)}<div class="grow"><div class="name">${esc(fullName(m))}</div><div class="meta">${mc} clases este mes · racha ${st.n} clases${m.phone ? " · " + esc(m.phone) : ""}</div></div>
         <div class="col end">${risk ? '<span class="pill warn">Revisar</span>' : ""}<span class="pill ${ps.k}">${ps.l}</span><button class="btn ghost sm" data-act="msgTo" data-id="${m.id}">Mensaje</button><button class="btn ghost sm" data-act="pwOpen" data-id="${m.id}">Contraseña</button>${nickOk() ? `<button class="btn ghost sm" data-act="nkOpen" data-id="${m.id}">Apodo</button>` : ""}<button class="btn ghost sm" data-act="emOpen" data-id="${m.id}">Emergencia</button><button class="btn ghost sm" data-act="bdOpen" data-id="${m.id}">Cumpleaños</button></div>
-        ${bdLine(m.id)}${emLine(m.id)}
+        ${bdLine(m.id)}${emLine(m.id)}${cartaLine(m.id)}
         ${ui.bdOpen === m.id ? bdForm(m.id) : ""}
         ${ui.emOpen === m.id ? emForm(m.id) : ""}
         ${ui.nkOpen === m.id ? `<form class="nickForm full row" data-id="${m.id}"><input value="${esc(m.nickname || "")}" maxlength="30" placeholder="Apodo (vacío = sin apodo)" autocomplete="off" aria-label="Apodo"><button class="btn sm" type="submit">Guardar</button></form>` : ""}
@@ -1078,12 +1177,13 @@
     const pend = D.profiles.filter(p => p.role === "pending" && p.name).length;
     $("#hdrSub").textContent = coach ? "Panel del coach" : "Funcional · 5:30 am";
     $("#roleSw").innerHTML = isCoach() ? `<button data-act="side" data-v="member" aria-pressed="${!coach}">Miembro</button><button data-act="side" data-v="coach" aria-pressed="${coach}">Coach</button>` : "";
-    nav.innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" ${k === cur ? 'aria-current="page"' : ""}>${ICON[k === "comunidad" ? "comunidad" : k]}<span>${l}${k === "altas" && pend ? " (" + pend + ")" : ""}</span>${k === "comunidad" ? dot(comCount()) : ""}${k === "clase" && coach ? dot(vidTodo().length) : ""}</button>`).join("");
+    nav.innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" ${k === cur ? 'aria-current="page"' : ""}>${ICON[k === "comunidad" ? "comunidad" : k]}<span>${l}${k === "altas" && pend ? " (" + pend + ")" : ""}</span>${k === "comunidad" ? dot(comCount()) : ""}${k === "clase" && coach ? dot(vidTodo().length + newWaivers().length) : ""}</button>`).join("");
     const f = coach ? A[ui.atab] : M[ui.tab];
-    try { v.innerHTML = f(); } catch (e) { console.error(e); v.innerHTML = `<div class="card"><p>Hubo un error al mostrar esta pantalla.</p><pre class="meta">${esc(e.message)}</pre></div>`; }
+    try { v.innerHTML = ui.cartaFull ? cartaDoc(ui.cartaFull) : f(); } catch (e) { console.error(e); v.innerHTML = `<div class="card"><p>Hubo un error al mostrar esta pantalla.</p><pre class="meta">${esc(e.message)}</pre></div>`; }
     const ch = $("#chat"); if (ch) { ch.scrollTop = ch.scrollHeight; markSeen(coach ? ui.chat : ME.id); }
     window.scrollTo(0, same ? y : 0);
     try { restoreDrafts(); } catch (e) { console.warn(e); }
+    try { initSig(); } catch (e) { console.warn(e); }
     if (s === "app" && !coach && ui.tab === "comunidad" && ui.com === "feed" && newPosts().length) { markFeedSeen(); setTimeout(updateBadges, 0); }
     try { payPopup(); } catch (e) { console.warn(e); }
   }
@@ -1127,13 +1227,20 @@
   // =====================================================================
   document.addEventListener("click", e => {
     const t = e.target.closest("[data-tab],[data-act]"); if (!t || t.disabled) return;
-    if (t.dataset.tab) { if (coachSide()) ui.atab = t.dataset.tab; else ui.tab = t.dataset.tab; ui.chat = null; render(); refresh().then(render).catch(() => { }); return; }
+    if (t.dataset.tab) { ui.cartaFull = null; if (coachSide()) ui.atab = t.dataset.tab; else ui.tab = t.dataset.tab; ui.chat = null; render(); refresh().then(render).catch(() => { }); return; }
     const a = t.dataset.act, id = t.dataset.id, v = t.dataset.v, d = t.dataset.d, on = t.dataset.on === "1";
     const pid = id && /^\d+$/.test(id) ? +id : id;
     switch (a) {
       case "side": ui.side = v; return render();
       case "rk": ui.rk = v; return render();
       case "com": ui.com = v; return render();
+      case "goCarta": ui.cartaFull = null; ui.tab = "perfil"; ui.pf = "carta"; render(); return window.scrollTo(0, 0);
+      case "cartaNew": ui.cartaNew = true; render(); return window.scrollTo(0, 0);
+      case "cartaClose": ui.cartaFull = null; return render();
+      case "cartaPrint": return window.print();
+      case "sigClear": { const c = document.getElementById("sigPad"); if (c && c._clear) c._clear(); return; }
+      case "wvSeen": { const last = (D.waivers || []).reduce((m, w) => w.created_at > m ? w.created_at : m, ""); try { localStorage.setItem(WV_KEY, last || new Date().toISOString()); } catch (e) { } return render(); }
+      case "cartaView": return api.waiver(pid).then(w => { ui.cartaFull = w; render(); window.scrollTo(0, 0); }).catch(e => toast(e.message || "No se pudo abrir", true));
       case "goFeed": ui.tab = "comunidad"; ui.com = "feed"; return render();
       case "bdWish": { ui.tab = "comunidad"; ui.com = "feed"; render(); const x = $("#postIn"); if (x) { x.value = `¡Feliz cumpleaños, ${first(id)}! 🎂🎉 Que tengas un día increíble.`; x.focus(); x.scrollIntoView({ block: "center" }); } return; }
       case "acom": ui.acom = v; ui.chat = null; return render();
@@ -1264,6 +1371,20 @@
         return act(async () => { const blob = file ? await resizeImage(file, api.mode === "demo" ? 800 : 1280) : null; await api.addPost(text, blob); }, "Publicado"); }
       case "qForm": return act(() => api.ask(val("qIn")), "Pregunta enviada");
       case "chatForm": { const body = val("chatIn"); return act(() => api.sendMessage(f.dataset.member, body), "Mensaje enviado ✓"); }
+      case "cartaForm": {
+        const c = CA(), sig = document.getElementById("sigPad"), radio = n => { const x = f.querySelector(`input[name="${n}"]:checked`); return x ? x.value === "1" : null; };
+        const answers = c.QUESTIONS.map((_, i) => radio("q" + i)), img = radio("img"), minor = $("#cfMin").checked;
+        if (answers.some(a => a === null) || img === null) return toast("Contesta todas las preguntas", true);
+        if (answers.some(Boolean) && !val("cfO").trim()) { $("#cfO").focus(); return toast("Explica en Observaciones las respuestas «Sí»", true); }
+        if (minor && (!val("cfTN").trim() || !val("cfTP").trim())) { $("#cfTN").focus(); return toast("Escribe el nombre y parentesco del tutor", true); }
+        if (!sig || !sig.dataset.ink) { sig && sig.scrollIntoView({ block: "center" }); return toast("Falta tu firma", true); }
+        const data = { name: val("cfN").trim(), birth: val("cfB"), phone: val("cfT").trim(), email: val("cfE").trim(), em_contact: val("cfC").trim(), em_phone: val("cfCT").trim(),
+          allergies: val("cfA").trim(), insurance: val("cfS").trim(), answers, obs: val("cfO").trim(), minor, tutor_name: minor ? val("cfTN").trim() : null, tutor_rel: minor ? val("cfTP").trim() : null,
+          place: val("cfL").trim(), signed_on: T(), ua: navigator.userAgent.slice(0, 200) };
+        const row = { version: c.VERSION, data, signature: sig.toDataURL("image/png"), signed_name: minor ? data.tutor_name : data.name, health_consent: true, image_ok: img, has_yes: answers.some(Boolean) };
+        return act(async () => { await api.signWaiver(row); clearDraft("carta"); ui.cartaNew = false;
+          if (D.emergency && !emOf(ME.id) && data.em_contact) { try { await api.saveEmergency(ME.id, data.em_contact, data.em_phone); } catch (e) { console.warn(e); } } window.scrollTo(0, 0); }, "✅ Carta firmada y enviada. ¡Gracias!");
+      }
       case "guestForm": { const name = val("gN").trim(), by = val("gBy"); if (!name) return toast("Escribe el nombre", true);
         if (by && invUsed(by, f.dataset.d.slice(0, 7)).length && !sure(first(by) + " ya usó su invitación gratis de este mes. ¿Agregar de todos modos?")) return;
         return act(() => api.addGuest(f.dataset.d, name, by || null), "🎟️ " + name + " agregado a la clase"); }
@@ -1326,7 +1447,7 @@
 
   // App instalable / sin conexión
   // Actualización automática: si hay una versión nueva publicada, se recarga sola (una vez)
-  const APP_V = "73";
+  const APP_V = "74";
   async function checkVersion() {
     if (location.protocol !== "https:") return;
     try {

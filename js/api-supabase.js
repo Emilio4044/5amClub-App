@@ -84,6 +84,10 @@ window.makeSupabaseApi = function (C) {
       if (!place) ok(await sb.from("class_places").delete().eq("class_date", d));
       else ok(await sb.from("class_places").upsert({ class_date: d, place, map_url: mapUrl || null, sticky: !!sticky, updated_at: new Date().toISOString() }));
     },
+    // Carta responsiva: lista ligera (sin datos ni firma); la carta completa se pide al abrirla
+    async waivers() { return ok(await sb.from("waivers").select("id,user_id,version,signed_name,has_yes,image_ok,created_at").order("created_at", { ascending: false }).limit(2000)); },
+    async waiver(id) { return ok(await sb.from("waivers").select("*").eq("id", id).single()); },
+    async signWaiver(w) { ok(await sb.from("waivers").insert({ ...w, user_id: uid })); },
     async benchDone() { return ok(await sb.from("bench_done").select("bkey,done_on")); },
     async addBenchDone(bkey, done_on) { ok(await sb.from("bench_done").upsert({ bkey, done_on })); },
     async guests(from, to) { return ok(await sb.from("guests").select("*").gte("class_date", from).lte("class_date", to).order("created_at")); },
