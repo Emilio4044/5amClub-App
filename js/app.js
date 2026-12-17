@@ -539,7 +539,7 @@
     <p class="m0"><b>Contacto para privacidad y derechos ARCO:</b> ${esc(privCon())}.</p>
     <p class="m0"><b>Aviso de privacidad integral disponible en:</b> esta app, Perfil → Aviso de privacidad. <button type="button" class="linkbtn noprint" data-act="aviso">Leer aviso</button></p>`;
   const legal = (t, ps) => `<div class="legal"><h3>${esc(t)}</h3>${ps.map(p => `<p class="m0">${esc(p)}</p>`).join("")}</div>`;
-  const privDom = () => C.PRIV_DOMICILIO || "Guadalajara, Jalisco", privCon = () => C.PRIV_CONTACTO || ("WhatsApp " + (C.PHONE || ""));
+  const privDom = () => C.PRIV_DOMICILIO || "Privada San Esteban 5B, Las Cañadas, C.P. 45133, Zapopan, Jalisco", privCon = () => C.PRIV_CONTACTO || ("WhatsApp " + (C.PHONE || ""));
   function avisoView() {
     const a = window.AVISO; if (!a) return `<button class="btn ghost sm" data-act="avisoClose">← Volver</button>`;
     const fill = t => t.replace(/\{DOM\}/g, privDom()).replace(/\{CONTACTO\}/g, privCon()).replace(/\{CLUB\}/g, C.CLUB);
@@ -1460,7 +1460,7 @@
 
   // App instalable / sin conexión
   // Actualización automática: si hay una versión nueva publicada, se recarga sola (una vez)
-  const APP_V = "75";
+  const APP_V = "76";
   async function checkVersion() {
     if (location.protocol !== "https:") return;
     try {
