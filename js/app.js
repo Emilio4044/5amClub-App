@@ -576,7 +576,7 @@
         <label>Nombre de madre, padre o tutor<input id="cfTN" maxlength="80"></label>
         <label>Parentesco / documento de representación<input id="cfTP" maxlength="80"></label></div>
       <div class="card">${legal(c.LAW_TITLE, [c.LAW])}${legal(c.FINAL_TITLE, [c.FINAL])}
-        <label>Lugar<input id="cfL" required maxlength="60" value="Guadalajara, Jalisco"></label>
+        <label>Lugar<input id="cfL" required maxlength="60" value="Zapopan, Jalisco"></label>
         <p class="m0"><b>Fecha:</b> ${R.fmtD(T())} ${T().slice(0, 4)}</p>
         <div class="sigbox"><p class="m0"><b>Firma</b> del participante (o de su tutor si es menor) · firma con el dedo</p><canvas id="sigPad" width="900" height="300" aria-label="Espacio para firmar"></canvas><button type="button" class="btn ghost sm" data-act="sigClear">Borrar firma</button></div>
         <label class="chk"><input type="checkbox" id="cfF" required> He leído y comprendido íntegramente esta carta y la firmo libremente.</label>
@@ -1460,7 +1460,7 @@
 
   // App instalable / sin conexión
   // Actualización automática: si hay una versión nueva publicada, se recarga sola (una vez)
-  const APP_V = "76";
+  const APP_V = "77";
   async function checkVersion() {
     if (location.protocol !== "https:") return;
     try {
