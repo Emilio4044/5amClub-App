@@ -1,6 +1,6 @@
 // Service worker: la app abre rápido y sin conexión muestra la última versión.
 // Los datos (Supabase) nunca se guardan en caché.
-const CACHE = "5amclub-v78";
+const CACHE = "5amclub-v79";
 const SHELL = ["./", "index.html",
   "manifest.webmanifest", "icons/logo-96.png", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 

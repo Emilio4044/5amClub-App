@@ -659,7 +659,7 @@
     const wk = myCheckins().filter(d => d >= R.weekStart(t)).length;
     return `<div><p class="eyebrow">${R.DOW[R.parse(t).getDay()]} ${R.fmt(t)}</p><h1>Buenos días, ${esc(nickOf(ME.id) || (ME.name || "").split(" ")[0])}</h1></div>
     ${bdayCards(t)}
-    ${!isCoach() && D.waivers !== null && CA() && !waiverOk(ME.id) ? `<div class="card accent"><h2>📝 Firma tu carta responsiva</h2><p class="m0">${waiverOf(ME.id) ? "Tu carta responsiva venció o cambió: por favor fírmala de nuevo." : "Antes de entrenar necesitamos tu declaración de salud y carta responsiva. Toma unos 3 minutos y la firmas aquí mismo con el dedo."}</p><button class="btn" data-act="goCarta">📝 Llenar y firmar</button></div>` : ""}
+    ${!coachSide() && D.waivers !== null && CA() && !waiverOk(ME.id) ? `<div class="card accent"><h2>📝 Firma tu carta responsiva</h2><p class="m0">${waiverOf(ME.id) ? "Tu carta responsiva venció o cambió: por favor fírmala de nuevo." : "Antes de entrenar necesitamos tu declaración de salud y carta responsiva. Toma unos 3 minutos y la firmas aquí mismo con el dedo."}</p><button class="btn" data-act="goCarta">📝 Llenar y firmar</button></div>` : ""}
     ${(() => { const N = newPosts(); if (!N.length) return ""; const c = N.filter(p => prof(p.user_id).role === "coach").sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
       if (c) return `<div class="card accent tap" data-act="goFeed"><h2>📢 ${esc(nameOf(c.user_id))} publicó en el muro</h2><p class="m0 clamp3">${esc(c.text || "📷 Foto")}</p><div class="row between"><span class="meta">${R.ago(c.created_at)}${N.length > 1 ? " · " + plural(N.length, "publicación nueva", "publicaciones nuevas") : ""}</span><button class="btn sm" data-act="goFeed">Ver en el muro</button></div></div>`;
       return `<div class="card tap" data-act="goFeed"><div class="row between"><span>💬 ${plural(N.length, "publicación nueva", "publicaciones nuevas")} en el muro</span><button class="btn ghost sm" data-act="goFeed">Ver</button></div></div>`; })()}
@@ -867,7 +867,7 @@
       return `<div class="card"><h2>🎟️ Invita a un amigo</h2>${u.length ? `<p class="m0">Ya usaste tu invitación de ${mn}: <b>${esc(u[0].name)}</b> (${R.fmtD(u[0].class_date)}). En ${nm} tienes otra. 🙌</p>`
         : `<p class="m0">Cada mes tienes <b>1 clase gratis</b> para un amigo o amiga. Mándale tu invitación: ve la info del club y le pide su lugar a ${esc(C.COACH)}.</p>
         <div class="row wrap"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(invText())}" target="_blank" rel="noopener">📲 Mandar por WhatsApp</a><button class="btn ghost" data-act="copy" data-v="${esc(invText())}">Copiar invitación</button></div>`}</div>`; })()}
-    ${isCoach() || D.waivers === null || !CA() ? "" : (() => { const w = waiverOf(ME.id), ok = waiverOk(ME.id);
+    ${coachSide() || D.waivers === null || !CA() ? "" : (() => { const w = waiverOf(ME.id), ok = waiverOk(ME.id);
       return `<div class="card"><div class="row between"><h2>📝 Carta responsiva</h2><span class="pill ${ok ? "ok" : "bad"}">${ok ? "Firmada" : "Falta firmar"}</span></div>
         <p class="sub m0">${ok ? "Vigente hasta el " + R.fmtD(waiverUntil(w)) + " " + waiverUntil(w).slice(0, 4) + "." : "Declaración de salud y carta responsiva: necesaria para entrenar."}</p><button class="btn ${ok ? "ghost" : ""}" data-act="goCarta">${ok ? "Ver mi carta" : "📝 Llenar y firmar"}</button></div>`; })()}
     <div class="card"><div class="row between"><h2>Logros</h2><span class="meta">${badges.filter(x => x[1]).length} de ${badges.length}</span></div><div class="badges">${badges.map(([n, ok]) => `<span class="pill ${ok ? "acc" : "mute"}">${ok ? "✓ " : ""}${n}</span>`).join("")}</div></div>
@@ -1488,7 +1488,7 @@
 
   // App instalable / sin conexión
   // Actualización automática: si hay una versión nueva publicada, se recarga sola (una vez)
-  const APP_V = "78";
+  const APP_V = "79";
   async function checkVersion() {
     if (location.protocol !== "https:") return;
     try {
