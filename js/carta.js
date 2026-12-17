@@ -44,3 +44,29 @@ window.CARTA = {
   FINAL_TITLE: "13. Declaración final y firmas",
   FINAL: "Declaro haber leído y comprendido íntegramente esta carta, haber tenido oportunidad de aclarar dudas y haber proporcionado información verdadera. Firmo libremente y recibo o puedo solicitar una copia."
 };
+
+// Aviso de privacidad integral ({DOM} = domicilio, {CONTACTO} = contacto ARCO, {CLUB})
+window.AVISO = {
+  TITLE: "Aviso de privacidad integral",
+  UPDATED: "diciembre 2026",
+  SECTIONS: [
+    ["1. Responsable", ["Emilio Campos Carrazana ({CLUB}), con domicilio en {DOM}, es responsable del tratamiento de tus datos personales. Contacto: {CONTACTO}."]],
+    ["2. Datos que recabamos", [
+      "• Identificación y contacto: nombre, apodo, fecha de nacimiento, teléfono y correo.",
+      "• Contacto de emergencia.",
+      "• Datos personales sensibles de salud: respuestas de la declaración de salud, alergias, condiciones médicas y medicamentos.",
+      "• Datos de actividad: reservas, asistencias, resultados de entrenamiento y, si los registras, datos de tu reloj (pulso, calorías) y mediciones corporales.",
+      "• Firma electrónica de la carta responsiva.",
+      "• Fotografías y videos, solo si lo autorizas."]],
+    ["3. Finalidades", [
+      "Necesarias: gestionar tu inscripción, reservas y pagos; valorar restricciones de salud para adaptar el entrenamiento; atender emergencias y avisar a tu contacto de emergencia; documentar incidentes.",
+      "Voluntarias: publicar fotografías o videos de las actividades en redes sociales y en la app (solo con tu autorización); mostrar tu nombre en el ranking del club (puedes ocultarlo en tu perfil). Negarte a las finalidades voluntarias no afecta tu acceso al servicio."]],
+    ["4. Quién ve tus datos", [
+      "Tus datos de salud y de emergencia solo los ves tú y el coach. Los demás miembros solo ven tu nombre o apodo en reservas, ranking y muro, y lo que tú publiques.",
+      "Los datos se guardan en servidores de Supabase, proveedor de base de datos que actúa por cuenta del responsable. No vendemos ni compartimos tus datos, salvo con servicios médicos en caso de emergencia o con autoridades cuando la ley lo exija."]],
+    ["5. Derechos ARCO y revocación del consentimiento", [
+      "Puedes solicitar el acceso, rectificación, cancelación u oposición al tratamiento de tus datos, o revocar tu consentimiento, escribiendo a {CONTACTO} o en persona con el coach. Indica tu nombre y lo que solicitas. Responderemos en un máximo de 20 días hábiles."]],
+    ["6. Conservación", ["Conservamos tus datos mientras seas miembro del club y hasta 2 años después de tu última actividad, para atender posibles reclamaciones; después los eliminamos."]],
+    ["7. Cambios a este aviso", ["Cualquier cambio a este aviso de privacidad se publicará en la app."]]
+  ]
+};

@@ -24,7 +24,7 @@
   applyTheme(getTheme());
   const themeBox = () => `<div class="themebox"><p class="eyebrow m0">Colores de la app</p><div class="seg">${[["light", "☀️ Claro"], ["dark", "🌙 Oscuro"], ["auto", "Automático"]].map(([k, l]) => `<button data-act="theme" data-v="${k}" aria-pressed="${getTheme() === k}">${l}</button>`).join("")}</div>
       <p class="meta m0">Automático usa el modo de tu celular. Se guarda en este celular.</p></div>`;
-  const saveUI = () => { try { const { login, payOpen, cartaFull, cartaNew, ...rest } = ui; localStorage.setItem("5am-ui", JSON.stringify(rest)); } catch (e) { } };
+  const saveUI = () => { try { const { login, payOpen, cartaFull, cartaNew, aviso, avisoY, ...rest } = ui; localStorage.setItem("5am-ui", JSON.stringify(rest)); } catch (e) { } };
 
   // ---------- Utilidades ----------
   const $ = s => document.querySelector(s);
@@ -535,10 +535,18 @@
   const newWaivers = () => !isCoach() || !D || !D.waivers ? [] : D.waivers.filter(w => w.created_at > wvSeen() && prof(w.user_id).role === "member");
   const fmtTs = ts => { const x = new Date(ts); return R.fmtD(R.iso(x)) + " " + String(x.getHours()).padStart(2, "0") + ":" + String(x.getMinutes()).padStart(2, "0"); };
   const privLines = () => `<p class="m0"><b>Responsable:</b> Emilio Campos Carrazana, ${esc(C.CLUB)}.</p>
-    <p class="m0"><b>Domicilio:</b> ${esc(C.PRIV_DOMICILIO || "Guadalajara, Jalisco")}.</p>
-    <p class="m0"><b>Contacto para privacidad y derechos ARCO:</b> ${esc(C.PRIV_CONTACTO || ("WhatsApp " + (C.PHONE || "")))}.</p>
-    <p class="m0"><b>Aviso de privacidad integral disponible en:</b> ${esc(C.PRIV_AVISO || ("solicítalo a " + C.COACH))}.</p>`;
+    <p class="m0"><b>Domicilio:</b> ${esc(privDom())}.</p>
+    <p class="m0"><b>Contacto para privacidad y derechos ARCO:</b> ${esc(privCon())}.</p>
+    <p class="m0"><b>Aviso de privacidad integral disponible en:</b> esta app, Perfil → Aviso de privacidad. <button type="button" class="linkbtn noprint" data-act="aviso">Leer aviso</button></p>`;
   const legal = (t, ps) => `<div class="legal"><h3>${esc(t)}</h3>${ps.map(p => `<p class="m0">${esc(p)}</p>`).join("")}</div>`;
+  const privDom = () => C.PRIV_DOMICILIO || "Guadalajara, Jalisco", privCon = () => C.PRIV_CONTACTO || ("WhatsApp " + (C.PHONE || ""));
+  function avisoView() {
+    const a = window.AVISO; if (!a) return `<button class="btn ghost sm" data-act="avisoClose">← Volver</button>`;
+    const fill = t => t.replace(/\{DOM\}/g, privDom()).replace(/\{CONTACTO\}/g, privCon()).replace(/\{CLUB\}/g, C.CLUB);
+    return `<div class="row between noprint"><button class="btn ghost sm" data-act="avisoClose">← Volver</button><button class="btn ghost sm" data-act="cartaPrint">🖨️ Imprimir</button></div>
+    <div class="card cartadoc"><h1>🔒 ${esc(a.TITLE)}</h1><p class="sub m0">${esc(C.CLUB)} · Última actualización: ${esc(a.UPDATED)}</p>
+      ${a.SECTIONS.map(([t, ps]) => `<div class="legal"><h3>${esc(t)}</h3>${ps.map(x => `<p class="m0">${esc(fill(x))}</p>`).join("")}</div>`).join("")}</div>`;
+  }
   function cartaForm() {
     const c = CA(), em = emOf(ME.id) || {}, bd = D.myBd && D.myBd.bday || "";
     const yn = i => `<div class="qrow"><span class="grow">${i + 1}. ${esc(c.QUESTIONS[i])}</span><span class="yn"><label><input type="radio" name="q${i}" value="1" required> Sí</label><label><input type="radio" name="q${i}" value="0"> No</label></span></div>`;
@@ -856,6 +864,7 @@
       <label>Repítela<input id="pwNew2" type="password" autocomplete="new-password" minlength="6" required></label>
       <button class="btn ghost" type="submit">Cambiar contraseña</button></form></div>
     ${installCard()}
+    <button class="btn ghost" data-act="aviso">🔒 Aviso de privacidad</button>
     <button class="btn ghost" data-act="logout">Cerrar sesión</button>
     ${themeBox()}`;
   };
@@ -1061,6 +1070,7 @@
     <div class="card g0"><h2>Último mes</h2><p class="sub mb6">${plural(days.length, "clase", "clases")} · ${tot} reservas</p>${days.map(d => { const r = bk(d), came = r.rows.filter(b => b.checked_in === true).length, dt = R.parse(d);
       return `<div class="day"><div class="date"><span>${R.DOW[dt.getDay()]}</span><b>${dt.getDate()}</b><span>${R.MON[dt.getMonth()]}</span></div><div class="grow"><div class="name">${R.clsName(d)}</div><div class="meta">${r.n}/${R.CUPO} reservaron · ${came} llegaron</div><div class="bar mt6"><i style="width:${Math.min(100, r.n / R.CUPO * 100)}%"></i></div></div></div>`; }).join("") || '<p class="empty">Aún no hay clases pasadas.</p>'}</div>
     <div class="card"><h2>Meta del club</h2><form id="goalForm" class="row"><input id="goalIn" type="number" min="1" step="5" value="${goal}" aria-label="Asistencias por mes"><button class="btn sm" type="submit">Guardar</button></form><p class="sub m0">Asistencias por mes entre todos. Los miembros ven la barra en “Hoy”.</p></div>
+    <button class="btn ghost" data-act="aviso">🔒 Aviso de privacidad</button>
     <button class="btn ghost" data-act="logout">Cerrar sesión</button>
     ${themeBox()}`;
   };
@@ -1123,7 +1133,8 @@
         ${nuevo ? `<label>Repite la contraseña<input id="pw2In" type="password" autocomplete="new-password" minlength="6" required></label>` : ""}
         <button class="btn" type="submit">${nuevo ? "Crear cuenta" : "Entrar"}</button></form>
       <p class="sub m0">${nuevo ? "Después llenas un registro corto y " + esc(C.COACH) + " confirma tu alta." : "¿Olvidaste tu contraseña? Escríbele a " + esc(C.COACH) + " y te pone una nueva."}</p></div>
-      ${nuevo ? "" : `<a class="btn ghost" href="https://wa.me/${esc(C.PHONE_WA)}?text=${encodeURIComponent("Hola " + C.COACH + ", olvidé mi contraseña de la app del " + C.CLUB + ". Mi correo es: ")}" target="_blank" rel="noopener">Olvidé mi contraseña · WhatsApp</a>`}`;
+      ${nuevo ? "" : `<a class="btn ghost" href="https://wa.me/${esc(C.PHONE_WA)}?text=${encodeURIComponent("Hola " + C.COACH + ", olvidé mi contraseña de la app del " + C.CLUB + ". Mi correo es: ")}" target="_blank" rel="noopener">Olvidé mi contraseña · WhatsApp</a>`}
+      <button class="linkbtn" style="align-self:center;margin-top:6px" data-act="aviso">Aviso de privacidad</button>`;
   }
   const regView = () => `${brandHead("Únete al club")}
     <div class="card"><h2>Tu registro</h2><form id="regForm" class="col">
@@ -1169,7 +1180,7 @@
     document.body.classList.toggle("noapp", s !== "app");
     if (s !== "app") {
       hdr.hidden = true; nav.innerHTML = "";
-      v.innerHTML = s === "login" ? (INV ? inviteView() : loginView()) : s === "reg" ? regView() : s === "wait" ? waitView() : s === "rejected" ? rejectedView() : loadingView();
+      v.innerHTML = ui.aviso ? avisoView() : s === "login" ? (INV ? inviteView() : loginView()) : s === "reg" ? regView() : s === "wait" ? waitView() : s === "rejected" ? rejectedView() : loadingView();
       window.scrollTo(0, 0); return;
     }
     hdr.hidden = false;
@@ -1179,7 +1190,7 @@
     $("#roleSw").innerHTML = isCoach() ? `<button data-act="side" data-v="member" aria-pressed="${!coach}">Miembro</button><button data-act="side" data-v="coach" aria-pressed="${coach}">Coach</button>` : "";
     nav.innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" ${k === cur ? 'aria-current="page"' : ""}>${ICON[k === "comunidad" ? "comunidad" : k]}<span>${l}${k === "altas" && pend ? " (" + pend + ")" : ""}</span>${k === "comunidad" ? dot(comCount()) : ""}${k === "clase" && coach ? dot(vidTodo().length + newWaivers().length) : ""}</button>`).join("");
     const f = coach ? A[ui.atab] : M[ui.tab];
-    try { v.innerHTML = ui.cartaFull ? cartaDoc(ui.cartaFull) : f(); } catch (e) { console.error(e); v.innerHTML = `<div class="card"><p>Hubo un error al mostrar esta pantalla.</p><pre class="meta">${esc(e.message)}</pre></div>`; }
+    try { v.innerHTML = ui.aviso ? avisoView() : ui.cartaFull ? cartaDoc(ui.cartaFull) : f(); } catch (e) { console.error(e); v.innerHTML = `<div class="card"><p>Hubo un error al mostrar esta pantalla.</p><pre class="meta">${esc(e.message)}</pre></div>`; }
     const ch = $("#chat"); if (ch) { ch.scrollTop = ch.scrollHeight; markSeen(coach ? ui.chat : ME.id); }
     window.scrollTo(0, same ? y : 0);
     try { restoreDrafts(); } catch (e) { console.warn(e); }
@@ -1227,7 +1238,7 @@
   // =====================================================================
   document.addEventListener("click", e => {
     const t = e.target.closest("[data-tab],[data-act]"); if (!t || t.disabled) return;
-    if (t.dataset.tab) { ui.cartaFull = null; if (coachSide()) ui.atab = t.dataset.tab; else ui.tab = t.dataset.tab; ui.chat = null; render(); refresh().then(render).catch(() => { }); return; }
+    if (t.dataset.tab) { ui.cartaFull = null; ui.aviso = false; if (coachSide()) ui.atab = t.dataset.tab; else ui.tab = t.dataset.tab; ui.chat = null; render(); refresh().then(render).catch(() => { }); return; }
     const a = t.dataset.act, id = t.dataset.id, v = t.dataset.v, d = t.dataset.d, on = t.dataset.on === "1";
     const pid = id && /^\d+$/.test(id) ? +id : id;
     switch (a) {
@@ -1236,6 +1247,8 @@
       case "com": ui.com = v; return render();
       case "goCarta": ui.cartaFull = null; ui.tab = "perfil"; ui.pf = "carta"; render(); return window.scrollTo(0, 0);
       case "cartaNew": ui.cartaNew = true; render(); return window.scrollTo(0, 0);
+      case "aviso": ui.aviso = true; ui.avisoY = window.scrollY; render(); return window.scrollTo(0, 0);
+      case "avisoClose": { const y = ui.avisoY || 0; ui.aviso = false; render(); return window.scrollTo(0, y); }
       case "cartaClose": ui.cartaFull = null; return render();
       case "cartaPrint": return window.print();
       case "sigClear": { const c = document.getElementById("sigPad"); if (c && c._clear) c._clear(); return; }
@@ -1447,7 +1460,7 @@
 
   // App instalable / sin conexión
   // Actualización automática: si hay una versión nueva publicada, se recarga sola (una vez)
-  const APP_V = "74";
+  const APP_V = "75";
   async function checkVersion() {
     if (location.protocol !== "https:") return;
     try {
