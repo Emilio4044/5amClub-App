@@ -303,3 +303,13 @@ ul.plain li .grow .name{overflow-wrap:anywhere}
   .cartadoc{border:none!important;padding:0!important;box-shadow:none!important;color:#000}
   .cartadoc *{color:#000!important}
 }
+/* carta: checklist y botón verde */
+.cartachk{border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.4}
+.cartachk.todo{background:var(--warn-soft);color:var(--ink)}
+.cartachk.ready{background:#e1f3e7;color:#14502b;border:2px solid #1f8a4c}
+.btn.go{opacity:.75}
+.btn.go.ready{opacity:1;background:#1f8a4c;border-color:#1f8a4c;color:#fff;font-size:18px;min-height:60px;box-shadow:0 4px 14px rgba(31,138,76,.35)}
+.card.cartadone{text-align:center;align-items:center;border:2px solid #1f8a4c}
+.card.cartadone .row{justify-content:center}
+.bigcheck{width:84px;height:84px;border-radius:50%;background:#1f8a4c;color:#fff;font:700 52px/84px var(--body);margin:6px auto 0;animation:pop .5s ease-out}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}

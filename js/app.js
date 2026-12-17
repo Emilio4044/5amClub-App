@@ -24,7 +24,7 @@
   applyTheme(getTheme());
   const themeBox = () => `<div class="themebox"><p class="eyebrow m0">Colores de la app</p><div class="seg">${[["light", "☀️ Claro"], ["dark", "🌙 Oscuro"], ["auto", "Automático"]].map(([k, l]) => `<button data-act="theme" data-v="${k}" aria-pressed="${getTheme() === k}">${l}</button>`).join("")}</div>
       <p class="meta m0">Automático usa el modo de tu celular. Se guarda en este celular.</p></div>`;
-  const saveUI = () => { try { const { login, payOpen, cartaFull, cartaNew, aviso, avisoY, ...rest } = ui; localStorage.setItem("5am-ui", JSON.stringify(rest)); } catch (e) { } };
+  const saveUI = () => { try { const { login, payOpen, cartaFull, cartaNew, cartaDone, aviso, avisoY, ...rest } = ui; localStorage.setItem("5am-ui", JSON.stringify(rest)); } catch (e) { } };
 
   // ---------- Utilidades ----------
   const $ = s => document.querySelector(s);
@@ -580,7 +580,8 @@
         <p class="m0"><b>Fecha:</b> ${R.fmtD(T())} ${T().slice(0, 4)}</p>
         <div class="sigbox"><p class="m0"><b>Firma</b> del participante (o de su tutor si es menor) · firma con el dedo</p><canvas id="sigPad" width="900" height="300" aria-label="Espacio para firmar"></canvas><button type="button" class="btn ghost sm" data-act="sigClear">Borrar firma</button></div>
         <label class="chk"><input type="checkbox" id="cfF" required> He leído y comprendido íntegramente esta carta y la firmo libremente.</label>
-        <button class="btn" type="submit">✍️ Firmar y enviar a ${esc(C.COACH)}</button>
+        <div id="cartaChk" class="cartachk" aria-live="polite"></div>
+        <button class="btn go" id="cartaSend" type="submit">✍️ Firmar y enviar a ${esc(C.COACH)}</button>
         <p class="sub m0">Al enviarla se guarda con fecha y hora. ${esc(C.COACH)} recibe la confirmación y tú puedes ver o imprimir tu copia cuando quieras.</p></div>
     </form>`;
   }
@@ -601,7 +602,32 @@
       <div class="legaltext">${legal(c.LAW_TITLE || "12.", [c.LAW || ""])}${legal(c.FINAL_TITLE || "13.", [c.FINAL || ""])}</div>
       <div class="sigshow"><img src="${esc(w.signature || "")}" alt="Firma"><p class="m0"><b>${esc(w.signed_name)}</b>${d.minor ? " (madre, padre o tutor)" : ""} · ${esc(d.place || "")} · ${fmtTs(w.created_at)}</p></div></div>`;
   }
+  function cartaCheck() {
+    const f = document.getElementById("cartaForm"), box = document.getElementById("cartaChk"); if (!f || !box) return;
+    const c = CA(), q = n => f.querySelector(`input[name="${n}"]:checked`), v = id => { const e = document.getElementById(id); return e ? e.value.trim() : ""; }, ck = id => { const e = document.getElementById(id); return !!(e && e.checked); };
+    const qs = c.QUESTIONS.map((_, i) => q("q" + i)), open = qs.filter(x => !x).length, yes = qs.some(x => x && x.value === "1"), sig = document.getElementById("sigPad");
+    const miss = [];
+    if (!v("cfN") || !v("cfB") || !v("cfT") || !v("cfC") || !v("cfCT")) miss.push("tus datos y contacto de emergencia");
+    if (!v("cfA")) miss.push("alergias (escribe «Ninguna» si no tienes)");
+    if (open) miss.push(open === 1 ? "1 pregunta de salud" : open + " preguntas de salud");
+    if (yes && !v("cfO")) miss.push("explicar tus «Sí» en Observaciones");
+    if (!ck("cfP")) miss.push("aceptar el aviso de privacidad");
+    if (!q("img")) miss.push("autorizar o no las fotos/videos");
+    if (ck("cfMin") && (!v("cfTN") || !v("cfTP"))) miss.push("nombre y parentesco del tutor");
+    if (!sig || !sig.dataset.ink) miss.push("tu firma");
+    if (!ck("cfF")) miss.push("la última casilla («He leído…»)");
+    if (!miss.length && !f.checkValidity()) { const bad = f.querySelector(":invalid"), l = bad && bad.closest("label"); miss.push(l ? "«" + l.textContent.trim().slice(0, 40) + "»" : "un campo obligatorio"); }
+    const ok = !miss.length, b = document.getElementById("cartaSend");
+    box.className = "cartachk " + (ok ? "ready" : "todo");
+    box.innerHTML = ok ? "✅ <b>¡Todo listo!</b> Toca el botón verde para firmar y enviar tu carta." : `<b>Te falta:</b> ${miss.map(esc).join(" · ")}`;
+    if (b) { b.classList.toggle("ready", ok); b.textContent = ok ? "✅ Listo · Firmar y enviar a " + C.COACH : "✍️ Firmar y enviar a " + C.COACH; }
+  }
   M.carta = () => {
+    if (ui.cartaDone && waiverOf(ME.id)) { const w = waiverOf(ME.id);
+      return `<div class="card cartadone"><div class="bigcheck" aria-hidden="true">✓</div><h1>¡Listo, ${esc(nickOf(ME.id) || (prof(ME.id).name || "").split(" ")[0])}!</h1>
+        <p class="m0">Tu carta responsiva quedó <b>firmada, enviada y guardada</b> el ${fmtTs(w.created_at)}.</p>
+        <p class="m0">${esc(C.COACH)} ya la recibió. Es válida hasta el ${R.fmtD(waiverUntil(w))} ${waiverUntil(w).slice(0, 4)}.</p>
+        <div class="row wrap"><button class="btn" data-act="cartaDoneHoy">Ir a Hoy</button><button class="btn ghost" data-act="cartaView" data-id="${w.id}">Ver mi copia</button></div></div>`; }
     if (D.waivers === null || !CA()) return `<div class="card"><h2>📝 Carta responsiva</h2><p class="sub m0">Pronto podrás llenarla aquí. (Falta ejecutar 24_carta_responsiva.sql en Supabase.)</p></div>`;
     const w = waiverOf(ME.id);
     if (!w || ui.cartaNew || !waiverOk(ME.id)) return (w && !waiverOk(ME.id) ? `<div class="card accent"><p class="m0">Tu carta anterior ${w.version !== CA().VERSION ? "es de una versión anterior" : "venció el " + R.fmtD(waiverUntil(w))}. Por favor fírmala de nuevo.</p></div>` : "") + cartaForm();
@@ -616,7 +642,8 @@
     let on = false; const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
     c.addEventListener("pointerdown", e => { on = true; c.setPointerCapture(e.pointerId); const [x, y] = pt(e); g.beginPath(); g.moveTo(x, y); g.lineTo(x + .1, y + .1); g.stroke(); c.dataset.ink = "1"; e.preventDefault(); });
     c.addEventListener("pointermove", e => { if (!on) return; const [x, y] = pt(e); g.lineTo(x, y); g.stroke(); e.preventDefault(); });
-    ["pointerup", "pointercancel", "pointerleave"].forEach(ev => c.addEventListener(ev, () => { on = false; }));
+    ["pointerup", "pointercancel", "pointerleave"].forEach(ev => c.addEventListener(ev, () => { on = false; cartaCheck(); }));
+    const f = document.getElementById("cartaForm"); if (f) { f.addEventListener("input", cartaCheck); f.addEventListener("change", cartaCheck); setTimeout(cartaCheck, 0); }
   }
   M.hoy = () => {
     const t = T(), tm = R.nextClass(), r = bk(tm), inL = r.list.includes(ME.id), inW = r.wait.includes(ME.id);
@@ -1238,7 +1265,7 @@
   // =====================================================================
   document.addEventListener("click", e => {
     const t = e.target.closest("[data-tab],[data-act]"); if (!t || t.disabled) return;
-    if (t.dataset.tab) { ui.cartaFull = null; ui.aviso = false; if (coachSide()) ui.atab = t.dataset.tab; else ui.tab = t.dataset.tab; ui.chat = null; render(); refresh().then(render).catch(() => { }); return; }
+    if (t.dataset.tab) { ui.cartaFull = null; ui.aviso = false; ui.cartaDone = false; if (coachSide()) ui.atab = t.dataset.tab; else ui.tab = t.dataset.tab; ui.chat = null; render(); refresh().then(render).catch(() => { }); return; }
     const a = t.dataset.act, id = t.dataset.id, v = t.dataset.v, d = t.dataset.d, on = t.dataset.on === "1";
     const pid = id && /^\d+$/.test(id) ? +id : id;
     switch (a) {
@@ -1251,7 +1278,8 @@
       case "avisoClose": { const y = ui.avisoY || 0; ui.aviso = false; render(); return window.scrollTo(0, y); }
       case "cartaClose": ui.cartaFull = null; return render();
       case "cartaPrint": return window.print();
-      case "sigClear": { const c = document.getElementById("sigPad"); if (c && c._clear) c._clear(); return; }
+      case "sigClear": { const c = document.getElementById("sigPad"); if (c && c._clear) c._clear(); cartaCheck(); return; }
+      case "cartaDoneHoy": ui.cartaDone = false; ui.tab = "hoy"; render(); return window.scrollTo(0, 0);
       case "wvSeen": { const last = (D.waivers || []).reduce((m, w) => w.created_at > m ? w.created_at : m, ""); try { localStorage.setItem(WV_KEY, last || new Date().toISOString()); } catch (e) { } return render(); }
       case "cartaView": return api.waiver(pid).then(w => { ui.cartaFull = w; render(); window.scrollTo(0, 0); }).catch(e => toast(e.message || "No se pudo abrir", true));
       case "goFeed": ui.tab = "comunidad"; ui.com = "feed"; return render();
@@ -1395,8 +1423,8 @@
           allergies: val("cfA").trim(), insurance: val("cfS").trim(), answers, obs: val("cfO").trim(), minor, tutor_name: minor ? val("cfTN").trim() : null, tutor_rel: minor ? val("cfTP").trim() : null,
           place: val("cfL").trim(), signed_on: T(), ua: navigator.userAgent.slice(0, 200) };
         const row = { version: c.VERSION, data, signature: sig.toDataURL("image/png"), signed_name: minor ? data.tutor_name : data.name, health_consent: true, image_ok: img, has_yes: answers.some(Boolean) };
-        return act(async () => { await api.signWaiver(row); clearDraft("carta"); ui.cartaNew = false;
-          if (D.emergency && !emOf(ME.id) && data.em_contact) { try { await api.saveEmergency(ME.id, data.em_contact, data.em_phone); } catch (e) { console.warn(e); } } window.scrollTo(0, 0); }, "✅ Carta firmada y enviada. ¡Gracias!");
+        return act(async () => { await api.signWaiver(row); clearDraft("carta"); ui.cartaNew = false; ui.cartaDone = true;
+          if (D.emergency && !emOf(ME.id) && data.em_contact) { try { await api.saveEmergency(ME.id, data.em_contact, data.em_phone); } catch (e) { console.warn(e); } } window.scrollTo(0, 0); }, "✅ Carta firmada y guardada. ¡Gracias!");
       }
       case "guestForm": { const name = val("gN").trim(), by = val("gBy"); if (!name) return toast("Escribe el nombre", true);
         if (by && invUsed(by, f.dataset.d.slice(0, 7)).length && !sure(first(by) + " ya usó su invitación gratis de este mes. ¿Agregar de todos modos?")) return;
@@ -1460,7 +1488,7 @@
 
   // App instalable / sin conexión
   // Actualización automática: si hay una versión nueva publicada, se recarga sola (una vez)
-  const APP_V = "77";
+  const APP_V = "78";
   async function checkVersion() {
     if (location.protocol !== "https:") return;
     try {
