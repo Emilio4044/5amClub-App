@@ -413,6 +413,8 @@
     const m = ms(ME.id), pu = m && m.paid_until, ps = R.payState(pu), ge = R.graceEnd(pu);
     if (!pu) return `<div class="paybar bad"><b>Aún no hay pago registrado</b><div class="pbs">Paga tu paquete de ${R.PACK} clases con ${esc(C.COACH)} (efectivo o transferencia) para poder reservar.</div></div>`;
     if (ps.k === "ok") return `<div class="paybar ok"><b>Estás al corriente</b> · próximo pago: ${R.fmtD(R.nextPayDay(pu))}<div class="pbs">Clases restantes: ${classesLeftOf(ME.id)}${planOf(ME.id) === "basic" ? " de " + BASIC_N : ""}. Si no alcanzas a pagar, tienes ${R.GRACE} clases de cortesía (hasta el ${R.fmtD(ge)}).</div></div>`;
+    if (ps.k === "warn" && R.today() < R.nextPayDay(pu)) { const n = payDays();
+      return `<div class="paybar warn"><b>Tu próximo pago es ${n === 1 ? "mañana" : "el " + R.fmtD(R.nextPayDay(pu))}</b> · ${R.fmtD(R.nextPayDay(pu))}<div class="pbs">Ya usaste tus ${R.PACK} clases. Renueva tu paquete con ${esc(C.COACH)} en efectivo o transferencia. Si no alcanzas, puedes seguir reservando hasta el ${R.fmtD(ge)}.</div></div>`; }
     if (ps.k === "warn" && R.today() === R.nextPayDay(pu)) return `<div class="paybar warn"><b>Hoy toca renovar tu paquete</b> · ${R.PACK} clases<div class="pbs">Paga con ${esc(C.COACH)} en efectivo o transferencia. Si hoy no alcanzas, puedes seguir reservando hasta el ${R.fmtD(ge)}.</div></div>`;
     if (ps.k === "warn") return `<div class="paybar warn"><b>Clases de cortesía</b> · tu paquete terminó el ${R.fmt(pu)}<div class="pbs">Puedes reservar hasta el ${R.fmtD(ge)}. Después ya no podrás reservar. Paga con ${esc(C.COACH)} para seguir.</div></div>`;
     return `<div class="paybar bad"><b>Reservas bloqueadas</b> · tu paquete terminó el ${R.fmt(pu)}<div class="pbs">Las ${R.GRACE} clases de cortesía ya pasaron. Paga con ${esc(C.COACH)} para volver a reservar.</div></div>`;
@@ -711,7 +713,7 @@
     <div class="card g0">${days.map(d => {
       const r = bk(d), dt = R.parse(d), grace = !isCoach() && m && m.paid_until && d > m.paid_until && d <= ge, lock = !isCoach() && (!m || !ge || d > ge);
       return `<div class="day"><div class="date"><span>${R.DOW[dt.getDay()]}</span><b>${dt.getDate()}</b></div>
-        <div class="grow"><div class="name">${R.clsName(d)} · ${R.HOURS}${coachOf(d) ? ` <span class="pill acc">con ${esc(coachOf(d))}</span>` : ""}${R.remoteOnly(d) ? ' <span class="pill acc">📹 Solo fuera</span>' : ""}${grace ? ' <span class="pill warn">Cortesía</span>' : lock ? ' <span class="pill bad">Requiere pago</span>' : ""}${!isCoach() && planOf(ME.id) === "basic" && R.isYoga(d) ? ` <span class="pill warn">+${mx(PLANS().pilates)}</span>` : ""}</div>
+        <div class="grow"><div class="name">${R.clsName(d)} · ${R.HOURS}${coachOf(d) ? ` <span class="pill acc">con ${esc(coachOf(d))}</span>` : ""}${R.remoteOnly(d) ? ' <span class="pill acc">📹 Solo fuera</span>' : ""}${grace ? (d === R.nextPayDay(m.paid_until) ? ' <span class="pill warn">Día de pago</span>' : ' <span class="pill warn">Cortesía</span>') : lock ? ' <span class="pill bad">Requiere pago</span>' : ""}${!isCoach() && planOf(ME.id) === "basic" && R.isYoga(d) ? ` <span class="pill warn">+${mx(PLANS().pilates)}</span>` : ""}</div>
         ${placeOf(d) ? `<div class="meta">📍 ${esc(placeOf(d).place)}</div>` : ""}<div class="meta">${r.n}/${R.CUPO} lugares${r.wait.length ? " · " + r.wait.length + " en espera" : ""}${r.remote.length ? " · 📹 " + r.remote.length + " fuera" : ""}${r.remote.includes(ME.id) ? ' <span class="pill acc">Lo haces fuera</span>' : ""}</div>
         <div class="bar mt6"><i style="width:${Math.min(100, r.n / R.CUPO * 100)}%"></i></div>
         <details><summary>Quién viene (${r.n})</summary>${whoHTML(r.list, r.guests)}</details></div>${bookBtn(d, true)}</div>`;
@@ -1488,7 +1490,7 @@
 
   // App instalable / sin conexión
   // Actualización automática: si hay una versión nueva publicada, se recarga sola (una vez)
-  const APP_V = "79";
+  const APP_V = "80";
   async function checkVersion() {
     if (location.protocol !== "https:") return;
     try {
