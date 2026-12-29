@@ -27,6 +27,8 @@ window.makeSupabaseApi = function (C) {
       if (!data.session) throw new Error("Cuenta creada, pero falta confirmar el correo. Avísale a " + C.COACH + ".");
     },
     async changePassword(password) { ok(await sb.auth.updateUser({ password })); },
+    async deleteMember(userId) { const r = await sb.rpc("coach_delete_member", { target: userId });
+      if (r.error && /coach_delete_member|schema cache|function/i.test(r.error.message || "")) throw new Error("Falta ejecutar 26_borrar_miembro.sql en Supabase"); ok(r); },
     async resetPassword(userId, password) { ok(await sb.rpc("coach_set_password", { target: userId, new_password: password })); },
     async signOut() { await sb.auth.signOut(); uid = null; },
 

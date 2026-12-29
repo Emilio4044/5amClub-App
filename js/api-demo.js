@@ -98,6 +98,9 @@ window.makeDemoApi = function () {
     async signUp() { await wait(); D().me = "new"; D().loggedIn = true; save(); },
     async changePassword() { await wait(); },
     async resetPassword() { await wait(); },
+    async deleteMember(id) { await wait(); const o = D();
+      Object.keys(o).forEach(k => { if (Array.isArray(o[k])) o[k] = o[k].filter(r => !r || typeof r !== "object" || (r.id !== id && r.user_id !== id && r.owner !== id && r.member_id !== id)); });
+      (o.guests || []).forEach(g => { if (g.invited_by === id) g.invited_by = null; }); save(); },
     async signOut() { D().loggedIn = false; save(); },
 
     async profile() { return clone(D().profiles.find(p => p.id === meId())); },

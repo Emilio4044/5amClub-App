@@ -1091,7 +1091,7 @@
       <div class="kpi"><p class="eyebrow">Asistencias</p><span class="big">${clubMonth()}</span><span class="meta">este mes · meta ${goal}</span></div><div class="kpi"><p class="eyebrow">Promedio</p><span class="big">${days.length ? (tot / days.length).toFixed(1) : "—"}</span><span class="meta">reservas por clase</span></div></div>
     <div class="card"><ul class="plain">${L.map(m => { const ps = payOf(m.id), st = streakOf(m.id), mc = monthCls(m.id), risk = st.n === 0 && mc < 4;
       return `<li class="wrap">${av(m.id)}<div class="grow"><div class="name">${esc(fullName(m))}</div><div class="meta">${mc} clases este mes · racha ${st.n} clases${m.phone ? " · " + esc(m.phone) : ""}</div></div>
-        <div class="col end">${risk ? '<span class="pill warn">Revisar</span>' : ""}<span class="pill ${ps.k}">${ps.l}</span><button class="btn ghost sm" data-act="msgTo" data-id="${m.id}">Mensaje</button><button class="btn ghost sm" data-act="pwOpen" data-id="${m.id}">Contraseña</button>${nickOk() ? `<button class="btn ghost sm" data-act="nkOpen" data-id="${m.id}">Apodo</button>` : ""}<button class="btn ghost sm" data-act="emOpen" data-id="${m.id}">Emergencia</button><button class="btn ghost sm" data-act="bdOpen" data-id="${m.id}">Cumpleaños</button></div>
+        <div class="col end">${risk ? '<span class="pill warn">Revisar</span>' : ""}<span class="pill ${ps.k}">${ps.l}</span><button class="btn ghost sm" data-act="msgTo" data-id="${m.id}">Mensaje</button><button class="btn ghost sm" data-act="pwOpen" data-id="${m.id}">Contraseña</button>${nickOk() ? `<button class="btn ghost sm" data-act="nkOpen" data-id="${m.id}">Apodo</button>` : ""}<button class="btn ghost sm" data-act="emOpen" data-id="${m.id}">Emergencia</button><button class="btn ghost sm" data-act="bdOpen" data-id="${m.id}">Cumpleaños</button><button class="btn ghost sm badbtn" data-act="memDel" data-id="${m.id}">Eliminar</button></div>
         ${bdLine(m.id)}${emLine(m.id)}${cartaLine(m.id)}
         ${ui.bdOpen === m.id ? bdForm(m.id) : ""}
         ${ui.emOpen === m.id ? emForm(m.id) : ""}
@@ -1342,6 +1342,10 @@
         if (prepaid) return act(async () => { await api.setRole(id, "member"); await api.registerPayment(id, { method: "Pago de arranque", paid_until: pre }); }, "Aceptado · al corriente, próximo pago " + R.fmtD(R.nextPayDay(pre)));
         return act(async () => { await api.setRole(id, "member"); ui.atab = "pagos"; ui.payOpen = id; }, "Aceptado. Registra su primer pago.");
       }
+      case "memDel": { const nm = fullName(prof(id)), hasW = !!waiverOf(id);
+        if (!sure(`¿Eliminar a ${nm} definitivamente?\n\nSe borran su cuenta y TODOS sus datos: reservas, resultados, pagos, mensajes${hasW ? " y su carta responsiva firmada" : ""}. No se puede deshacer.${hasW ? "\n\nConsejo: antes guarda su carta en PDF (Ver carta → Imprimir)." : ""}`)) return;
+        if (api.mode !== "demo") { const t = prompt(`Para confirmar escribe: BORRAR`); if (!t || t.trim().toUpperCase() !== "BORRAR") return toast("No se eliminó a nadie"); }
+        return act(() => api.deleteMember(id), nm + " eliminado"); }
       case "reject": if (!sure("¿Rechazar esta solicitud?")) return; return act(() => api.setRole(id, "rejected"), "Solicitud rechazada");
       case "remind": { const m = prof(id), x = ms(id), pu = x && x.paid_until, ps = R.payState(pu);
         return copy(`Hola ${first(id)}, ${ps.k === "warn" ? "tu paquete de " + R.PACK + " clases terminó el " + R.fmt(pu) + ". Te quedan clases de cortesía hasta el " + R.fmtD(R.graceEnd(pu)) + "." : "tu paquete del " + C.CLUB + " ya terminó y la app no te deja reservar."} Cuando puedas, me pasas el pago (efectivo o transferencia) y lo registro.${payCfg().clabe ? " CLABE: " + payCfg().clabe + (payCfg().bank ? " (" + payCfg().bank + ")" : "") + (payCfg().price ? ", $" + payCfg().price.toLocaleString("es-MX") + " MXN" : "") + ". Mándame el comprobante por WhatsApp." : ""} ¡Gracias! 💪`); }
@@ -1492,7 +1496,7 @@
 
   // App instalable / sin conexión
   // Actualización automática: si hay una versión nueva publicada, se recarga sola (una vez)
-  const APP_V = "81";
+  const APP_V = "82";
   async function checkVersion() {
     if (location.protocol !== "https:") return;
     try {
