@@ -52,11 +52,21 @@
   R.classesLeft = pu => { if (!pu) return 0; const now = new Date(), done = now.getHours() * 60 + now.getMinutes() >= 6 * 60 + 30;
     let n = 0, x = done ? R.add(R.today(), 1) : R.today(); while (x <= pu) { if (R.isPack(x)) n++; x = R.add(x, 1); } return n; };
   R.nextPayDay = pu => pu ? R.packDaysFrom(R.add(pu, 1), 1)[0] : R.today();
-  // Nuevo "pagado hasta": si sigue en cortesía, las clases de cortesía cuentan dentro del nuevo paquete
+  // Ciclos fijos del club: bloques de 12 clases seguidas desde CYCLE0. Todos pagan el mismo ciclo,
+  // sin importar el día en que pagan (quien paga tarde no corre su fecha).
+  R.CYCLE0 = "2026-12-21";
+  R.cycle = d => {
+    const x = R.packDaysFrom(d, 1)[0];
+    if (x < R.CYCLE0) { const p = R.packDaysFrom(x, R.PACK); return { start: p[0], end: p[R.PACK - 1] }; }
+    let s = R.CYCLE0;
+    for (let g = 0; g < 200; g++) { const p = R.packDaysFrom(s, R.PACK); if (x <= p[R.PACK - 1]) return { start: p[0], end: p[R.PACK - 1] }; s = R.add(p[R.PACK - 1], 1); }
+    return { start: x, end: x };
+  };
+  R.packCount = (a, b) => { let n = 0, x = a; while (x <= b) { if (R.isPack(x)) n++; x = R.add(x, 1); } return n; };
+  // Nuevo "pagado hasta" = fin del ciclo actual del club (o del siguiente si ya tenía pagado el actual)
   R.newPaidUntil = pu => {
-    const T = R.today(), ge = R.graceEnd(pu);
-    const start = (pu && T <= ge) ? R.add(pu, 1) : T;
-    return R.packDaysFrom(start, R.PACK)[R.PACK - 1];
+    const cur = R.cycle(R.today());
+    return pu && pu >= cur.end ? R.cycle(R.add(pu, 1)).end : cur.end;
   };
 
   R.fmt = s => { const d = R.parse(s); return d.getDate() + " " + R.MON[d.getMonth()]; };

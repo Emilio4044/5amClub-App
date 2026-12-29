@@ -1030,8 +1030,10 @@
       const info = !pu ? "Sin pago registrado" : ps.k === "ok" ? (planOf(m.id) === "basic" ? "Básico · " : "") + "Pagado hasta " + R.fmtD(pu) + " · " + plural(classesLeftOf(m.id), "clase restante", "clases restantes") : ps.k === "warn" ? "Cortesía hasta " + R.fmtD(R.graceEnd(pu)) : "Bloqueado · terminó el " + R.fmt(pu);
       return `<div class="day">${av(m.id)}<div class="grow"><div class="name">${esc(fullName(m))}</div><div class="meta">${info}</div></div><span class="pill ${ps.k}">${ps.l}</span>
         <div class="full row end wrap">${ps.k !== "ok" ? `<button class="btn ghost sm" data-act="remind" data-id="${m.id}">Copiar recordatorio</button>` : ""}<button class="btn sm ${open ? "ghost" : ""}" data-act="payOpen" data-id="${m.id}">${open ? "Cerrar" : "Registrar pago"}</button></div>
-        ${open ? `<form class="payForm full col" data-id="${m.id}" data-pu="${npu}"><label>Plan<select name="plan"><option value="all">🌟 Todo incluido · ${mx(PLANS().all)}</option><option value="basic" ${planOf(m.id) === "basic" ? "selected" : ""}>💪 Básico · ${mx(PLANS().basic)}</option></select></label><div class="grid2"><label>Forma de pago<select name="method"><option>Efectivo</option><option ${x && x.method === "Transferencia" ? "selected" : ""}>Transferencia</option></select></label><label>Monto (opcional)<input name="amount" type="number" inputmode="decimal" min="0" step="50" placeholder="MXN"></label></div>
-          <p class="sub m0">Nuevo paquete hasta el <b>${R.fmtD(npu)}</b>: Todo incluido = ${R.PACK} clases + pilates/yoga 1 vez al mes y video · Básico = ${BASIC_N} clases.</p><button class="btn" type="submit">Guardar pago</button></form>` : ""}</div>`; }).join("") || '<p class="empty">Aún no hay miembros.</p>'}</div>
+        ${open ? `<form class="payForm full col" data-id="${m.id}"><label>Plan<select name="plan"><option value="all">🌟 Todo incluido · ${mx(PLANS().all)}</option><option value="basic" ${planOf(m.id) === "basic" ? "selected" : ""}>💪 Básico · ${mx(PLANS().basic)}</option></select></label><div class="grid2"><label>Forma de pago<select name="method"><option>Efectivo</option><option ${x && x.method === "Transferencia" ? "selected" : ""}>Transferencia</option></select></label><label>Monto (opcional)<input name="amount" type="number" inputmode="decimal" min="0" step="50" placeholder="MXN"></label></div>
+          ${(() => { const c1 = R.cycle(npu), n2 = R.cycle(R.add(npu, 1)).end, left = R.packCount(c1.start > R.nextClass() ? c1.start : R.nextClass(), c1.end);
+            return `<label>Paga el ciclo<select name="until"><option value="${npu}">Ciclo ${R.fmt(c1.start)} – ${R.fmt(c1.end)}${c1.start <= T() ? " (en curso · quedan " + left + " clases)" : ""}</option><option value="${n2}">Hasta el ${R.fmt(n2)} (incluye el ciclo siguiente)</option></select></label>`; })()}
+          <p class="sub m0">Todos los miembros pagan el mismo ciclo de ${R.PACK} clases, aunque paguen tarde. Todo incluido = ${R.PACK} clases + pilates/yoga 1 vez al mes y video · Básico = ${BASIC_N} clases.</p><button class="btn" type="submit">Guardar pago</button></form>` : ""}</div>`; }).join("") || '<p class="empty">Aún no hay miembros.</p>'}</div>
     <p class="sub">Un miembro bloqueado no puede reservar hasta que registres su pago.</p>
     ${payColsOk() ? (() => { const p = payCfg(); return `<div class="card"><h2>🏦 Datos para transferencia</h2><form id="payCfgForm" class="col">
       <label>CLABE (18 dígitos)<input id="pcC" inputmode="numeric" maxlength="22" value="${esc(p.clabe)}" placeholder="000 000 00000000000 0"></label>
@@ -1474,7 +1476,7 @@
       return act(async () => { await api.resetPassword(uid, pw); ui.pwOpen = null; copy("Hola " + first(uid) + ", tu nueva contraseña de la app del " + C.CLUB + " es: " + pw + "  (puedes cambiarla en Perfil)."); }, "Contraseña nueva guardada · mensaje copiado");
     }
     if (f.classList.contains("payForm")) {
-      const fd = new FormData(f), uid = f.dataset.id, pu = f.dataset.pu;
+      const fd = new FormData(f), uid = f.dataset.id, pu = fd.get("until");
       return act(async () => { await api.registerPayment(uid, { method: fd.get("method"), amount: fd.get("amount") ? +fd.get("amount") : null, paid_until: pu, plan: fd.get("plan") || "all" }); ui.payOpen = null; }, "Pago registrado hasta el " + R.fmt(pu));
     }
   });
@@ -1490,7 +1492,7 @@
 
   // App instalable / sin conexión
   // Actualización automática: si hay una versión nueva publicada, se recarga sola (una vez)
-  const APP_V = "80";
+  const APP_V = "81";
   async function checkVersion() {
     if (location.protocol !== "https:") return;
     try {
